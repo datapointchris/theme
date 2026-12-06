@@ -148,6 +148,27 @@ give_artifact() {
   assert_output "owned elsewhere"
 }
 
+@test "sioyek's managed block is replaced in place, and the user's own prefs kept" {
+  # Sioyek reads one prefs file, so the apply splices its block into it. An
+  # apply that appended a second block or rewrote the file would lose what the
+  # user set there.
+  local id
+  for id in alpha-dark beta-light; do
+    printf '%s\nfrom %s\n%s\n' "$SIOYEK_MANAGED_BLOCK_BEGIN" "$id" "$SIOYEK_MANAGED_BLOCK_END" \
+      >"$THEMES_DIR/$id/sioyek.config"
+  done
+  mkdir -p "$HOME/.config/sioyek"
+  echo "startup_commands toggle_dark_mode" >"$HOME/.config/sioyek/prefs_user.config"
+
+  apply_sioyek alpha-dark
+  apply_sioyek beta-light
+
+  run cat "$HOME/.config/sioyek/prefs_user.config"
+  assert_line "startup_commands toggle_dark_mode"
+  assert_line "from beta-light"
+  refute_line "from alpha-dark"
+}
+
 @test "hyprland and hyprlock share a themes directory without colliding" {
   stub_command hyprctl
   give_artifact alpha-dark hyprland.lua

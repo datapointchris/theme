@@ -2,6 +2,8 @@
 # browser-profiles.sh - Profile discovery for Firefox-based browsers
 # Finds default profiles for Zen, Librewolf, Firefox, and Thunderbird
 
+source "$(dirname "${BASH_SOURCE[0]}")/generated-file-markers.sh"
+
 #==============================================================================
 # PROFILE LOCATIONS BY PLATFORM
 #==============================================================================
@@ -252,10 +254,12 @@ get_userchrome_theme() {
     return 1
   fi
 
-  # Look for theme name in header comment
-  # Format: /* Theme: Gruvbox Dark Hard */
+  # The header firefox-based.sh writes, from the same marker declarations.
   local theme
-  theme=$(grep -oP '^\s*/\*\s*Theme:\s*\K[^*]+' "$chrome_file" 2>/dev/null | head -1 | sed 's/\s*$//')
+  theme=$(grep -m1 -F -- "$USERCHROME_THEME_HEADER_PREFIX" "$chrome_file" 2>/dev/null) || theme=""
+  [[ "$theme" == "$USERCHROME_THEME_HEADER_PREFIX"* ]] || theme=""
+  theme="${theme#"$USERCHROME_THEME_HEADER_PREFIX"}"
+  theme="${theme%"$USERCHROME_THEME_HEADER_SUFFIX"}"
 
   if [[ -n "$theme" ]]; then
     echo "$theme"

@@ -13,6 +13,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../theme.sh"
+source "$SCRIPT_DIR/../generated-file-markers.sh"
 
 if [[ $# -lt 1 ]]; then
   echo "Usage: $0 <theme.yml> [output-file]"
@@ -32,7 +33,7 @@ UI_SELECTION="${EXTENDED_UI_SELECTION:-$BASE02}"
 
 generate() {
   cat <<EOF
-/* Theme: ${THEME_NAME} */
+${USERCHROME_THEME_HEADER_PREFIX}${THEME_NAME}${USERCHROME_THEME_HEADER_SUFFIX}
 /* Generated from theme.yml - Firefox-based browsers */
 /* Compatible with: Zen Browser, Librewolf, Firefox, Thunderbird */
 /*

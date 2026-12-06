@@ -13,6 +13,7 @@ THEME_APP_DIR="$(cd "$THEME_LIB_DIR/.." && pwd)"
 # storage.sh also owns THEME_STATE_DIR and the history paths.
 source "$THEME_LIB_DIR/storage.sh"
 source "$THEME_LIB_DIR/vivaldi-preferences.sh"
+source "$THEME_LIB_DIR/generated-file-markers.sh"
 
 # Always production, unlike THEME_STATE_DIR: apps watch this directory, so dev
 # mode must not point them at .dev-data.
@@ -435,14 +436,14 @@ check_neovim_colorscheme() {
 
   neovim_colorscheme_available "$colorscheme" && return 0
 
-  local id
-  id=$(yq '.meta.id // ""' "$theme_file" 2>/dev/null)
-  [[ -n "$id" ]] || id="$theme"
-
   # Named, not just announced: the fallback is only useful to someone who can
-  # type it, and it is deliberately not the name the theme advertises.
-  local fallback="theme-$id"
-  if [[ -f "$THEMES_DIR/$theme/neovim/colors/$fallback.lua" ]]; then
+  # type it, and it is deliberately not the name the theme advertises. The name
+  # is read off the file neovim.py generated, because colorscheme_name_for there
+  # is what decides it.
+  local generated=("$THEMES_DIR/$theme/neovim/colors/"*.lua)
+  if [[ -f "${generated[0]:-}" ]]; then
+    local fallback
+    fallback=$(basename "${generated[0]}" .lua)
     apply_warn "Neovim colorscheme '$colorscheme' is not installed ($plugin) — falling back to '$fallback', generated from this palette rather than tuned by the theme's author."
   else
     apply_warn "Neovim colorscheme '$colorscheme' is not installed ($plugin) and this theme ships no generated fallback — the editor keeps its previous colours."
@@ -727,10 +728,11 @@ apply_sioyek() {
     return 0
   fi
 
-  if grep -q "^# >>> theme tool" "$target"; then
-    awk -v block="$block" '
-      /^# >>> theme tool .managed./ { print block; in_block=1; next }
-      /^# <<< theme tool .managed./ && in_block { in_block=0; next }
+  if grep -qxF "$SIOYEK_MANAGED_BLOCK_BEGIN" "$target"; then
+    awk -v block="$block" \
+      -v begin="$SIOYEK_MANAGED_BLOCK_BEGIN" -v end="$SIOYEK_MANAGED_BLOCK_END" '
+      $0 == begin { print block; in_block=1; next }
+      $0 == end && in_block { in_block=0; next }
       !in_block { print }
     ' "$target" >"$target.tmp" && mv "$target.tmp" "$target"
   else

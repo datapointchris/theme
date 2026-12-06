@@ -20,6 +20,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../theme.sh"
+source "$SCRIPT_DIR/../generated-file-markers.sh"
 
 if [[ $# -lt 1 ]]; then
   echo "Usage: $0 <theme.yml> [output-file]"
@@ -47,7 +48,7 @@ FG_FLOATS="$(hex_to_rgb_floats "$BASE05")"
 
 generate() {
   cat <<EOF
-# >>> theme tool (managed) - do not edit between markers <<<
+${SIOYEK_MANAGED_BLOCK_BEGIN}
 # theme: ${THEME_SLUG}
 # Custom color mode: PDF-white -> custom_background_color,
 #                    PDF-black -> custom_text_color.
@@ -56,7 +57,7 @@ custom_text_color $FG_FLOATS
 custom_color_mode_empty_background_color $BG_FLOATS
 # Margin color when toggled into the built-in dark mode.
 dark_mode_background_color $BG_FLOATS
-# <<< theme tool (managed) <<<
+${SIOYEK_MANAGED_BLOCK_END}
 EOF
 }
 
