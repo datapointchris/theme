@@ -113,9 +113,8 @@ if [[ "$palette_variant" == "full" ]]; then
   palette_name="theme-$theme_id"
 fi
 
-# Rewritten on every run rather than reused when present. The old config-append
-# skipped regeneration once a name existed, so editing a colour in theme.yml
-# never reached gowall and the wallpaper kept the palette from first use.
+# Rewritten on every run rather than reused when present, so a colour edited in
+# theme.yml reaches gowall instead of the palette from first use.
 palette_file="$palette_dir/${palette_name}.json"
 {
   printf '{ "name": "%s", "colors": [' "$palette_name"

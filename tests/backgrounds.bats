@@ -31,10 +31,9 @@ setup() {
 
 @test "log_background_action reads the live current-theme file, not the dev one" {
   # The current-theme file stays in THEME_LIVE_DIR even in development mode,
-  # because Neovim watches it. This read used to go to "$THEME_STATE_DIR/current"
-  # instead, which in dev mode is a different, stale file — so dev-mode
-  # background records were attributed to whatever theme was current the last
-  # time dev mode ran.
+  # because Neovim watches it. In dev mode "$THEME_STATE_DIR/current" is a
+  # separate file, stale since dev mode last ran, so reading it would attribute
+  # the record to the wrong theme.
   set_current_theme everforest
   mkdir -p "$THEME_ROOT/.dev-data"
 

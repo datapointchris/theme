@@ -130,12 +130,6 @@ setup() {
   assert_output ""
 }
 
-@test "get_library_path is get_theme_path" {
-  # Kept for the apply path, which still calls the old name.
-  run get_library_path alpha-dark
-  assert_output "$THEMES_DIR/alpha-dark"
-}
-
 @test "get_theme_display_info labels a generated theme" {
   run get_theme_display_info alpha-dark
   assert_success

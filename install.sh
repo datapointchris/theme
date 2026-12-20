@@ -78,11 +78,9 @@ if [[ ! -d "$INSTALL_DIR/.git" ]]; then
   success "theme cloned to $INSTALL_DIR"
 fi
 
-# Moving to the newest tag, not `git pull`. The previous version pulled, which
-# fails outright once `theme update` has run: a plain `git checkout <tag>`
-# leaves a detached HEAD, a detached HEAD has no upstream, and git answers with
-# "You are not currently on a branch". Re-running the installer then meant
-# reinstalling from scratch.
+# Move to the newest tag rather than `git pull`. After `theme update` the
+# checkout is a detached HEAD at a tag, which has no upstream, so `git pull`
+# fails with "You are not currently on a branch".
 #
 # checkout_latest rather than update: a fresh clone lands on main, which between
 # releases is ahead of the newest tag, and update declines a checkout that is not

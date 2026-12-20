@@ -71,9 +71,9 @@ _sync_history_filename() {
   echo "history-$(_storage_get_machine_id).jsonl"
 }
 
-# The per-machine files, which is deliberately not the pre-split "history.jsonl".
-# A machine on an older release still writes the whole merged set to that name —
-# reading it back would restore the union this replaces.
+# Only the per-machine files, never "history.jsonl". A machine on an older
+# release still writes the whole merged set there, and reading it back would
+# restore rows another machine removed.
 _sync_remote_files() {
   local gist_id="$1"
 

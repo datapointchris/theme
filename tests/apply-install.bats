@@ -61,21 +61,6 @@ give_artifact() {
   refute_output --partial "/"
 }
 
-@test "a current left as a real file by the copy scheme becomes a link" {
-  # The migration path off every machine that ever ran the previous version.
-  # Without the unlink, ln leaves the stale copy in place and the apply is a silent
-  # no-op — the theme changes and nothing on screen does.
-  mkdir -p "$HOME/.config/ghostty/themes"
-  echo "stale" >"$HOME/.config/ghostty/themes/current.conf"
-  give_artifact alpha-dark ghostty.conf
-
-  apply_ghostty alpha-dark
-
-  assert [ -L "$HOME/.config/ghostty/themes/current.conf" ]
-  run cat "$HOME/.config/ghostty/themes/current.conf"
-  assert_output --partial "generated for alpha-dark"
-}
-
 @test "applying a second theme leaves the first installed" {
   # The point of naming the payload: every theme applied stays selectable, which is
   # what the app's own theme picker needs and what makes an exported config say

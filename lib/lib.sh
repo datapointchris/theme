@@ -347,8 +347,8 @@ install_themed_artifact() {
   mkdir -p "$dir" || return 1
   cp "$source" "$dir/$named" || return 1
 
-  # The copy-based scheme this replaces left `current` as a real file, and `ln`
-  # onto a real directory links *inside* it rather than replacing it.
+  # A `current` that is not a symlink is removed first, because `ln -sfn` onto
+  # a real directory links *inside* it rather than replacing it.
   [[ -L "$dir/$pointer" ]] || rm -rf "${dir:?}/${pointer:?}"
   ln -sfn "$named" "$dir/$pointer"
 }

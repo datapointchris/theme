@@ -68,9 +68,8 @@ These apps have no pointer at all:
 - Vivaldi gets its theme upserted into each profile's `Preferences`, and only while Vivaldi is
   closed.
 
-`tests/apply-install.bats` pins it, including the two migration cases off the copy-based scheme:
-a `current` left as a real file, and a `current.yazi` left as a real directory, which `ln -sfn`
-would otherwise link *inside*.
+`tests/apply-install.bats` pins it, including a `current.yazi` left as a real directory, which
+`ln -sfn` would otherwise link *inside*.
 
 ## Creating a New Theme
 
