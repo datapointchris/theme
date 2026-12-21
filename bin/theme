@@ -289,20 +289,7 @@ EOF
 
     print_section "Available Modes" "blue"
     echo ""
-    echo "Generated styles (no source image needed):"
-    for style in "${BACKGROUND_GENERATED_STYLES[@]}"; do
-      echo "  generated:$style"
-    done
-    echo ""
-    echo "Source transforms (need source images):"
-    echo "  recolor        - Recolor images with gowall"
-    echo "  ascii          - Convert images to ASCII art"
-    echo "  lowpoly        - Convert images to low-poly triangles"
-    echo ""
-    echo "Shortcuts:"
-    echo "  generated      - All generated styles"
-    echo "  all            - Everything (default)"
-    echo "  none           - No background, where setting one fails (WSL) or you set your own"
+    print_background_mode_choices
 
     print_section "Examples" "yellow"
     echo "  $(print_cyan "theme background mode current")"
@@ -2113,20 +2100,7 @@ main() {
               echo "Available Background Modes"
               echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
               echo ""
-              echo "Generated styles (no source image needed):"
-              for style in "${BACKGROUND_GENERATED_STYLES[@]}"; do
-                echo "  generated:$style"
-              done
-              echo ""
-              echo "Source transforms (need source images):"
-              echo "  recolor        - Recolor images with gowall"
-              echo "  ascii          - Convert images to ASCII art"
-              echo "  lowpoly        - Convert images to low-poly triangles"
-              echo ""
-              echo "Shortcuts:"
-              echo "  generated      - All generated styles"
-              echo "  all            - Everything (default)"
-              echo "  none           - No background"
+              print_background_mode_choices
               ;;
             current)
               echo ""

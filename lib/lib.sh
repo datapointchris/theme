@@ -1062,12 +1062,37 @@ BACKGROUND_HEIGHT=2160
 # All available generated styles (no source image needed)
 BACKGROUND_GENERATED_STYLES=("plasma")
 
-# Source-based transform types (need source images like recolor)
-BACKGROUND_SOURCE_TYPES=("recolor" "ascii" "lowpoly")
+# Source-based transform types (need source images like recolor), as
+# name|description rows. The mode list and its help both print from these rows.
+BACKGROUND_SOURCE_TYPE_ROWS=(
+  "recolor|Recolor images with gowall"
+  "ascii|Convert images to ASCII art"
+  "lowpoly|Convert images to low-poly triangles"
+)
+BACKGROUND_SOURCE_TYPES=("${BACKGROUND_SOURCE_TYPE_ROWS[@]%%|*}")
 
 #==============================================================================
 # BACKGROUND MODE MANAGEMENT
 #==============================================================================
+
+# Print every mode `theme background mode set` accepts, with what each does.
+print_background_mode_choices() {
+  local style row
+  echo "Generated styles (no source image needed):"
+  for style in "${BACKGROUND_GENERATED_STYLES[@]}"; do
+    echo "  generated:$style"
+  done
+  echo ""
+  echo "Source transforms (need source images):"
+  for row in "${BACKGROUND_SOURCE_TYPE_ROWS[@]}"; do
+    printf "  %-14s - %s\n" "${row%%|*}" "${row#*|}"
+  done
+  echo ""
+  echo "Shortcuts:"
+  echo "  generated      - All generated styles"
+  echo "  all            - Everything (default)"
+  echo "  none           - No background, where setting one fails (WSL) or you set your own"
+}
 
 # List all available background modes/styles
 list_available_background_modes() {
