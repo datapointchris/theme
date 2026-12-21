@@ -71,6 +71,15 @@ JQ
 JQ
 }
 
+# parse_ts turns a history row's .ts into epoch seconds. log_action writes UTC
+# with a Z, and rows from older releases carry +00:00, which fromdateiso8601
+# rejects outright. Every jq program that does arithmetic on .ts prepends this.
+_jq_parse_ts() {
+  cat <<'JQ'
+    def parse_ts: sub("[+-][0-9]{2}:[0-9]{2}$"; "Z") | fromdateiso8601;
+JQ
+}
+
 # Normalize at the single point that produces the label, so no caller has to
 # know an environment's spelling.
 _canonicalize_platform() {
@@ -194,14 +203,7 @@ get_theme_stats() {
 calculate_usage_time() {
   local current_theme="$1"
 
-  get_history | jq -r --arg current "$current_theme" --arg machine "$(_storage_get_machine_id)" '
-    def parse_ts:
-      if test("[+-][0-9]{2}:[0-9]{2}$") then
-        gsub("[+-][0-9]{2}:[0-9]{2}$"; "Z") | fromdateiso8601
-      else
-        fromdateiso8601
-      end;
-
+  get_history | jq -r --arg current "$current_theme" --arg machine "$(_storage_get_machine_id)" "$(_jq_parse_ts)"'
     [
       map(select(.action == "apply")) | group_by(.machine)[] | sort_by(.ts)
       | . as $applies
@@ -224,8 +226,7 @@ calculate_usage_time() {
 # Each theme's finished scheduled turns: kept until the next scheduled change, or switched
 # away from by hand, with the median seconds before the switch.
 get_schedule_turns() {
-  get_history | jq -c '
-    def parse_ts: sub("[+-][0-9]{2}:[0-9]{2}$"; "Z") | fromdateiso8601;
+  get_history | jq -c "$(_jq_parse_ts)"'
     def median:
       sort
       | if length == 0 then null
@@ -520,14 +521,7 @@ compute_theme_weights() {
   get_history | jq -r \
     --argjson names "$names_json" \
     --argjson scale "$THEME_RECENCY_SCALE_DAYS" \
-    --argjson cap "$THEME_RECENCY_CAP_DAYS" '
-    def parse_ts:
-      if test("[+-][0-9]{2}:[0-9]{2}$") then
-        gsub("[+-][0-9]{2}:[0-9]{2}$"; "Z") | fromdateiso8601
-      else
-        fromdateiso8601
-      end;
-
+    --argjson cap "$THEME_RECENCY_CAP_DAYS" "$(_jq_parse_ts)"'
     (now) as $now |
     (
       map(select(.action == "apply")) |

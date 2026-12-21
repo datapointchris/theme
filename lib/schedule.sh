@@ -93,12 +93,12 @@ _schedule_turn_times() {
 
 # This machine's latest apply as {theme, trigger, at}. A row with no trigger was applied by hand.
 schedule_last_apply() {
-  get_history | jq -c --arg machine "$(_storage_get_machine_id)" '
+  get_history | jq -c --arg machine "$(_storage_get_machine_id)" "$(_jq_parse_ts)"'
     map(select(.action == "apply" and .machine == $machine)) | last // empty
     | {
         theme,
         trigger: (.trigger // "manual"),
-        at: (.ts | sub("[+-][0-9]{2}:[0-9]{2}$"; "Z") | fromdateiso8601)
+        at: (.ts | parse_ts)
       }'
 }
 

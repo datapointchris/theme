@@ -2497,14 +2497,9 @@ _render_theme_stat_footer() {
     [[ "$usage_seconds" -gt 0 ]] && usage_time=$(format_duration "$usage_seconds")
   fi
 
-  # Recency from last apply. Computed in jq (with the same tz-aware parse as
-  # calculate_usage_time) to stay portable across BSD/GNU date.
+  # Recency from last apply. Computed in jq to stay portable across BSD/GNU date.
   local seconds_since=""
-  seconds_since=$(get_history | jq -r --arg theme "$theme" '
-    def parse_ts:
-      if test("[+-][0-9]{2}:[0-9]{2}$") then
-        gsub("[+-][0-9]{2}:[0-9]{2}$"; "Z") | fromdateiso8601
-      else fromdateiso8601 end;
+  seconds_since=$(get_history | jq -r --arg theme "$theme" "$(_jq_parse_ts)"'
     (map(select(.theme == $theme and .action == "apply")) | max_by(.ts) | .ts) as $last |
     if $last == null then "" else ((now | floor) - ($last | parse_ts)) end
   ' 2>/dev/null)
