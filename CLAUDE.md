@@ -258,6 +258,49 @@ id with hyphens replaced by underscores.
   draw to the least-applied set makes a newly added theme the only thing `random` can return
   until it catches up. `list_themes_not_rejected` is what the draw reads.
 
+## What the third-party programs can reach, and why each is accepted
+
+Three outside programs get something of the user's beyond a color file. Each is recorded here
+by what it reaches, what it gives that nothing safer does, and what one leak would cost.
+
+### `gowall` and `ascii-image-converter` read the user's own photos
+
+The `recolor` and `ascii` background modes hand each source image to one of these binaries:
+`lib/generators/background-recolor.sh` runs `gowall convert`, and `background-ascii.sh` runs
+`ascii-image-converter`.
+
+- **What they reach.** Every image under the entries in
+  `~/.config/theme/background-sources.conf`. `theme background source add` writes a `file:` or a
+  `dir:` entry there, and `get_all_background_images` expands each `dir:` with a recursive `find`
+  for jpg, jpeg, png and webp. So adding `~/Pictures` hands every photo below it to these
+  programs. Their output goes to `~/.cache/theme/backgrounds/`.
+- **Why they are accepted.** Recoloring a photo to a palette, and rendering it as ASCII art, are
+  image work that nothing in this repo or in ImageMagick does as well. The `lowpoly` and
+  `generated:` modes need neither binary, and a user who adds no source never runs them.
+- **Their blast radius.** Neither is pinned. The install hints are `go install ...@latest` and a
+  third-party Homebrew tap, so the binary run is whatever those served on the day it was
+  installed. A compromised build can read every photo in the configured directories with the
+  user's own rights. Keep sources to a wallpaper folder rather than a whole photo library.
+
+### `gh` pushes the theme history to a gist
+
+`lib/sync.sh` is the only code that calls `gh`, and it does nothing until `theme sync init` has
+run. Development mode turns it off.
+
+- **What it reaches.** The token `gh auth login` stored, with whatever scopes it carries, and
+  one gist whose description is `theme-preferences` (`THEME_GIST_DESCRIPTION`). `gh gist create`
+  makes it secret, which on GitHub means unlisted, readable by anyone holding its URL. Each
+  machine pushes its own `history-<machine>.jsonl` there after every action. Each row holds the
+  timestamp, platform, machine id taken from the hostname, theme, action, and `trigger`. A like,
+  dislike, note or reject also carries the free text the user typed.
+- **Why it is accepted.** It keeps rankings, rejections and the schedule consistent across
+  machines without a server of theme's own. `gh` already holds the user's GitHub credentials, so
+  theme adds no new party holding a secret.
+- **Its blast radius.** One leak of the gist URL or the token exposes that gist's contents.
+  Those are the hostnames, the hours each machine was in use, and every note. A leaked token
+  reaches whatever else its scopes grant, which `gh auth status` shows. Write nothing in a
+  `theme note` that should not sit in a GitHub gist.
+
 ## Neovim Integration
 
 Lives in the Neovim config, as a colorscheme manager plugin spec
