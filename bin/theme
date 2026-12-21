@@ -873,12 +873,10 @@ show_browsers() {
 
   echo "Detected Browsers:"
   local found_any=false
-  local browsers=("zen" "librewolf" "firefox" "thunderbird")
-  local browser_names=("Zen Browser" "Librewolf" "Firefox" "Thunderbird")
+  local row browser name
 
-  for i in "${!browsers[@]}"; do
-    local browser="${browsers[$i]}"
-    local name="${browser_names[$i]}"
+  for row in "${FIREFOX_BASED_BROWSERS[@]}"; do
+    IFS='|' read -r browser name _ <<<"$row"
     local profile
 
     if profile=$(find_browser_profile "$browser" 2>/dev/null); then
@@ -894,9 +892,8 @@ show_browsers() {
   echo ""
   echo "Theme Status:"
 
-  for i in "${!browsers[@]}"; do
-    local browser="${browsers[$i]}"
-    local name="${browser_names[$i]}"
+  for row in "${FIREFOX_BASED_BROWSERS[@]}"; do
+    IFS='|' read -r browser name _ <<<"$row"
     local profile
 
     if profile=$(find_browser_profile "$browser" 2>/dev/null); then

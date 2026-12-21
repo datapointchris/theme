@@ -653,9 +653,9 @@ apply_firefox_based() {
   source "$browser_profiles_lib"
 
   local applied=0
-  local browsers=("zen" "librewolf" "firefox" "thunderbird")
-
-  for browser in "${browsers[@]}"; do
+  local row browser
+  for row in "${FIREFOX_BASED_BROWSERS[@]}"; do
+    browser="${row%%|*}"
     local profile
     if profile=$(find_browser_profile "$browser" 2>/dev/null); then
       local chrome_dir="$profile/chrome"

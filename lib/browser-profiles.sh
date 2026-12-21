@@ -8,68 +8,61 @@ source "$(dirname "${BASH_SOURCE[0]}")/generated-file-markers.sh"
 # PROFILE LOCATIONS BY PLATFORM
 #==============================================================================
 
-# Get profile directory for a browser
-# Args: browser (zen|librewolf|firefox|thunderbird)
+# The Firefox-based browsers theme writes userChrome.css into, in the order they
+# are reported. Each row is name|label|macOS root|Linux root, the roots relative
+# to $HOME. Every caller iterates this table, so a browser is added here alone.
+# A plain assignment rather than declare, because this file is sourced inside
+# functions, where declare would make the table local to the caller.
+FIREFOX_BASED_BROWSERS=(
+  "zen|Zen Browser|Library/Application Support/zen|.zen"
+  "librewolf|Librewolf|Library/Application Support/librewolf|.librewolf"
+  "firefox|Firefox|Library/Application Support/Firefox|.mozilla/firefox"
+  "thunderbird|Thunderbird|Library/Thunderbird|.thunderbird"
+)
+
+# The directory holding a browser's profiles.ini on a platform (uname -s).
+_firefox_based_browser_root() {
+  local browser="$1" platform="$2"
+  local row name mac_root linux_root
+  for row in "${FIREFOX_BASED_BROWSERS[@]}"; do
+    IFS='|' read -r name _ mac_root linux_root <<<"$row"
+    [[ "$name" == "$browser" ]] || continue
+    case "$platform" in
+      Darwin) echo "$HOME/$mac_root" ;;
+      Linux) echo "$HOME/$linux_root" ;;
+      *) return 1 ;;
+    esac
+    return 0
+  done
+  return 1
+}
+
+# Get profile directory for a browser. macOS keeps profiles in a Profiles
+# subdirectory of the root; Linux keeps them in the root itself.
+# Args: browser (a FIREFOX_BASED_BROWSERS name), [platform]
 # Returns: path to profiles directory or empty string
 get_browser_profiles_dir() {
   local browser="$1"
   local platform="${2:-$(uname -s)}"
+  local root
+  root=$(_firefox_based_browser_root "$browser" "$platform") || return 1
 
-  case "$platform" in
-    Darwin)
-      case "$browser" in
-        zen) echo "$HOME/Library/Application Support/zen/Profiles" ;;
-        librewolf) echo "$HOME/Library/Application Support/librewolf/Profiles" ;;
-        firefox) echo "$HOME/Library/Application Support/Firefox/Profiles" ;;
-        thunderbird) echo "$HOME/Library/Thunderbird/Profiles" ;;
-        *) return 1 ;;
-      esac
-      ;;
-    Linux)
-      case "$browser" in
-        zen) echo "$HOME/.zen" ;;
-        librewolf) echo "$HOME/.librewolf" ;;
-        firefox) echo "$HOME/.mozilla/firefox" ;;
-        thunderbird) echo "$HOME/.thunderbird" ;;
-        *) return 1 ;;
-      esac
-      ;;
-    *)
-      return 1
-      ;;
-  esac
+  if [[ "$platform" == "Darwin" ]]; then
+    echo "$root/Profiles"
+  else
+    echo "$root"
+  fi
 }
 
 # Get profiles.ini location for a browser
-# Args: browser (zen|librewolf|firefox|thunderbird)
+# Args: browser (a FIREFOX_BASED_BROWSERS name), [platform]
 # Returns: path to profiles.ini or empty string
 get_profiles_ini() {
   local browser="$1"
   local platform="${2:-$(uname -s)}"
-
-  case "$platform" in
-    Darwin)
-      case "$browser" in
-        zen) echo "$HOME/Library/Application Support/zen/profiles.ini" ;;
-        librewolf) echo "$HOME/Library/Application Support/librewolf/profiles.ini" ;;
-        firefox) echo "$HOME/Library/Application Support/Firefox/profiles.ini" ;;
-        thunderbird) echo "$HOME/Library/Thunderbird/profiles.ini" ;;
-        *) return 1 ;;
-      esac
-      ;;
-    Linux)
-      case "$browser" in
-        zen) echo "$HOME/.zen/profiles.ini" ;;
-        librewolf) echo "$HOME/.librewolf/profiles.ini" ;;
-        firefox) echo "$HOME/.mozilla/firefox/profiles.ini" ;;
-        thunderbird) echo "$HOME/.thunderbird/profiles.ini" ;;
-        *) return 1 ;;
-      esac
-      ;;
-    *)
-      return 1
-      ;;
-  esac
+  local root
+  root=$(_firefox_based_browser_root "$browser" "$platform") || return 1
+  echo "$root/profiles.ini"
 }
 
 #==============================================================================
@@ -194,23 +187,6 @@ find_browser_profile() {
   return 1
 }
 
-# Convenience functions for each browser
-find_zen_profile() {
-  find_browser_profile "zen"
-}
-
-find_librewolf_profile() {
-  find_browser_profile "librewolf"
-}
-
-find_firefox_profile() {
-  find_browser_profile "firefox"
-}
-
-find_thunderbird_profile() {
-  find_browser_profile "thunderbird"
-}
-
 #==============================================================================
 # USERCHROME STATUS
 #==============================================================================
@@ -275,9 +251,9 @@ get_userchrome_theme() {
 
 # List all detected browsers with their profile status
 list_detected_browsers() {
-  local browsers=("zen" "librewolf" "firefox" "thunderbird")
-
-  for browser in "${browsers[@]}"; do
+  local row browser
+  for row in "${FIREFOX_BASED_BROWSERS[@]}"; do
+    browser="${row%%|*}"
     local profile
     if profile=$(find_browser_profile "$browser" 2>/dev/null); then
       local enabled=""
