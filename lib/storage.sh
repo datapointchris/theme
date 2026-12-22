@@ -264,14 +264,13 @@ get_rankings() {
   local usage_times
   usage_times=$(calculate_usage_time "$current_theme")
 
-  get_history | jq -c --argjson usage "$usage_times" '
+  local rejections
+  rejections=$(get_rejections_in_force)
+
+  get_history | jq -c --argjson usage "$usage_times" --argjson rejections "$rejections" '
+    ($rejections | map(.theme)) as $rejected |
     group_by(.theme) |
-    # Filter out rejected themes (last reject/unreject action is "reject")
-    map(
-      (. | map(select(.action == "reject" or .action == "unreject")) | sort_by(.ts) | last | .action // "none") as $last_reject_action |
-      if $last_reject_action == "reject" then null else . end
-    ) |
-    map(select(. != null)) |
+    map(select(.[0].theme | IN($rejected[]) | not)) |
     map({
       theme: .[0].theme,
       likes: map(select(.action == "like")) | length,
@@ -426,79 +425,41 @@ unreject_theme() {
   log_action "unreject" "$theme"
 }
 
-is_theme_rejected() {
-  local theme="$1"
-
-  if [[ ! -f "$THEME_HISTORY_FILE" ]]; then
-    return 1
-  fi
-
-  local last_action
-  last_action=$(jq -s -r --arg theme "$theme" '
-    map(select(.theme == $theme and (.action == "reject" or .action == "unreject"))) |
-    sort_by(.ts) | last | .action // "none"
-  ' "$THEME_HISTORY_FILE")
-
-  [[ "$last_action" == "reject" ]]
-}
-
-get_rejected_theme_info() {
-  local theme="$1"
-
-  if [[ ! -f "$THEME_HISTORY_FILE" ]]; then
-    echo "{}"
-    return
-  fi
-
-  jq -s --arg theme "$theme" '
-    map(select(.theme == $theme and .action == "reject")) |
-    sort_by(.ts) | last // {}
-  ' "$THEME_HISTORY_FILE"
-}
-
-list_rejected_themes() {
-  if [[ ! -f "$THEME_HISTORY_FILE" ]]; then
-    return
-  fi
-
-  jq -s -c '
-    group_by(.theme) |
-    map(
-      . as $actions |
-      ($actions | map(select(.action == "reject" or .action == "unreject")) | sort_by(.ts) | last) as $last |
-      if $last.action == "reject" then
-        {
-          theme: .[0].theme,
-          rejected_date: $last.ts,
-          reason: $last.message,
-          platforms: [$actions[].platform] | unique | join(",")
-        }
-      else
-        null
-      end
-    ) |
-    map(select(. != null)) |
-    sort_by(.rejected_date) | reverse |
-    .[]
-  ' "$THEME_HISTORY_FILE"
-}
-
-# Rejected theme IDs, one per line. One jq over the whole history rather than
-# is_theme_rejected per theme, which spawns one for every theme on disk.
+# The history row behind each rejection in force, as one array, newest first. A
+# theme is rejected while the last of its reject and unreject rows is a reject.
+# This alone decides that, and every other question about rejections selects from it.
 #
 # Through get_history, so a rejection recorded under a legacy spelling is read
 # under the id the themes directory uses. A raw read compares "Oceanic Next"
 # against a directory named "oceanic-next" and finds no rejection at all.
-get_rejected_theme_ids() {
-  get_history | jq -r '
+get_rejections_in_force() {
+  get_history | jq -c '
+    map(select(.action == "reject" or .action == "unreject")) |
     group_by(.theme) |
-    map(
-      (map(select(.action == "reject" or .action == "unreject")) | sort_by(.ts) | last | .action // "none") as $last |
-      if $last == "reject" then .[0].theme else null end
-    ) |
-    map(select(. != null)) |
-    .[]
+    map(last | select(.action == "reject")) |
+    sort_by(.ts) | reverse
   '
+}
+
+is_theme_rejected() {
+  local theme="$1"
+  get_rejections_in_force | jq -e --arg theme "$theme" 'any(.[]; .theme == $theme)' >/dev/null
+}
+
+# The reject row of a theme that is rejected now, or {} for any other theme.
+get_rejected_theme_info() {
+  local theme="$1"
+  get_rejections_in_force | jq --arg theme "$theme" 'map(select(.theme == $theme)) | first // {}'
+}
+
+list_rejected_themes() {
+  get_rejections_in_force | jq -c '.[] | {theme, rejected_date: .ts, reason: .message}'
+}
+
+# One theme id per line. Read this once rather than is_theme_rejected per theme,
+# which reads the whole history again for every theme on disk.
+get_rejected_theme_ids() {
+  get_rejections_in_force | jq -r '.[].theme'
 }
 
 # How long a theme goes unused before it weighs twice as much as one applied

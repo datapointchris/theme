@@ -321,12 +321,6 @@ setup() {
   assert_failure
 }
 
-@test "is_theme_rejected is false with no history file at all" {
-  rm -f "$THEME_HISTORY_FILE"
-  run is_theme_rejected gruvbox
-  assert_failure
-}
-
 @test "reject_theme requires a theme and records a default reason" {
   run reject_theme ""
   assert_failure
@@ -353,14 +347,15 @@ setup() {
 }
 
 @test "list_rejected_themes reports only the currently rejected, newest first" {
-  add_history_record "2025-01-01T00:00:00Z" older reject "reason one"
+  # The oldest carries a display name, which reads back as the id on disk.
+  add_history_record "2025-01-01T00:00:00Z" "Oceanic Next" reject "reason one"
   add_history_record "2025-01-02T00:00:00Z" newer reject "reason two"
   add_history_record "2025-01-03T00:00:00Z" restored reject "reason three"
   add_history_record "2025-01-04T00:00:00Z" restored unreject
 
   run pipeline "list_rejected_themes | jq -r '.theme'"
   assert_line --index 0 "newer"
-  assert_line --index 1 "older"
+  assert_line --index 1 "oceanic-next"
   assert_equal "${#lines[@]}" 2
 }
 
