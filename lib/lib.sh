@@ -551,7 +551,7 @@ apply_abtop() {
 }
 
 # tui-theme/current.json is where gotermstyle's tuitheme looks unless
-# TUI_THEME_FILE names another file, so no reader's config needs a line for it.
+# THEME_TUI_FILE names another file, so no reader's config needs a line for it.
 # The directory holds only theme files, so each theme sits beside the pointer
 # rather than in a themes/.
 apply_tui_theme() {
