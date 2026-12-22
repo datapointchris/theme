@@ -40,14 +40,34 @@ get_version() {
 # HELP
 #==============================================================================
 
-# The one place a verb's synopsis is written. verb_usage greps it, so a verb
-# added here answers --help without a second entry anywhere.
-commands_table() {
+# Each screen is written once, as plain text. print_help_screen styles it, and
+# show_help reads a single command's help out of it, so a command added to a
+# screen answers --help with no second entry anywhere. A row pads its signature
+# out to the description with two spaces or more, and holds no other such run.
+root_help_text() {
   cat <<'EOF'
+Theme Management
+================
+
+  Pick a theme with theme change, or let theme random hand you one. With
+  theme schedule on, the random draw happens on a timer while you are here.
+  Then judge what is on screen. like, dislike, note and reject act on the
+  current theme, so each takes a message and never a theme name.
+
+  dislike keeps a theme in the draw and lowers it in theme rank. reject takes
+  it out of list, random and the picker until theme unreject. When only the
+  wallpaper is wrong, theme background rotate keeps the theme.
+
+  Every command answers --help. change, and info and unreject without a
+  theme, open a picker. Without a terminal, or with --no-input, they exit 2
+  and name the command that takes the theme instead.
+
+Commands
+--------
   change               Interactive theme picker with color preview
   current              Show currently active theme
   current show         Print the current theme from local state, with no sync (--json for JSON)
-  list [--status S]   List themes; S is available, rejected or all (default available)
+  list [--status S]    List themes; S is available, rejected or all (default available)
   apply <theme>        Apply theme across all platform apps
   random               Apply a random theme, weighted by time since last use
   like [message]       Like current theme with optional reason
@@ -61,159 +81,143 @@ commands_table() {
   verify               Check theme system is working
   browsers             Show browser theme status and setup
   update               Update theme to latest release
-EOF
-}
 
-root_guide() {
-  cat <<'EOF'
-  Pick a theme with theme change, or let theme random hand you one. With
-  theme schedule on, the random draw happens on a timer while you are here.
-  Then judge what is on screen. like, dislike, note and reject act on the
-  current theme, so each takes a message and never a theme name.
-
-  dislike keeps a theme in the draw and lowers it in theme rank. reject takes
-  it out of list, random and the picker until theme unreject. When only the
-  wallpaper is wrong, theme background rotate keeps the theme.
-
-  Every command answers --help. change, and info and unreject without a
-  theme, open a picker. Without a terminal, or with --no-input, they exit 2
-  and name the command that takes the theme instead.
-EOF
-}
-
-subcommands_table() {
-  cat <<'EOF'
+Subcommands
+-----------
   background           Manage backgrounds (run for usage)
   opacity              Manage terminal opacity (run for usage)
   schedule             Change the theme on a timer while you are active (run for usage)
   sync                 Manage GitHub Gist synchronization (run for usage)
-EOF
-}
-
-usage() {
-  if command -v print_section &>/dev/null; then
-    print_section "Theme Management" "yellow"
-    root_guide
-
-    print_section "Commands" "blue"
-    commands_table
-
-    print_section "Subcommands" "blue"
-    subcommands_table
-
-    print_section "Examples" "yellow"
-    echo "  $(print_cyan "theme change")                         # Pick a theme with a preview"
-    echo "  $(print_cyan "theme like \"great in the terminal\"")   # Record why the current theme works"
-    echo "  $(print_cyan "theme reject \"comments unreadable\"")   # Take the current theme out of rotation"
-    echo "  $(print_cyan "theme apply \"Rose Pine\"")              # Apply one theme by name"
-    echo "  $(print_cyan "theme background rotate")              # New background, same theme"
-    echo "  $(print_cyan "theme opacity set 90")                 # Set terminal opacity to 90%"
-
-  else
-    cat <<'EOF'
-Theme Management
-================
-
-EOF
-    root_guide
-    cat <<'EOF'
-
-Commands
---------
-EOF
-    commands_table
-    cat <<'EOF'
-
-Subcommands
------------
-EOF
-    subcommands_table
-    cat <<'EOF'
 
 Examples
 --------
   theme change                         # Pick a theme with a preview
   theme like "great in the terminal"   # Record why the current theme works
+  theme note "washed out at noon"      # Add a note without rating the theme
   theme reject "comments unreadable"   # Take the current theme out of rotation
   theme apply "Rose Pine"              # Apply one theme by name
   theme background rotate              # New background, same theme
   theme opacity set 90                 # Set terminal opacity to 90%
 EOF
-  fi
 }
 
-# Answers `theme <verb> --help`. The verbs owning a help tree of their own get
-# their full screen; everything else gets its synopsis line and a pointer.
-verb_usage() {
-  local verb="$1"
-
-  case "$verb" in
-    background) background_usage && return ;;
-    current) current_usage && return ;;
-    opacity) opacity_usage && return ;;
-    schedule) schedule_usage && return ;;
-    sync) sync_usage && return ;;
-    browsers) browsers_usage && return ;;
+# The screen of a command that has one, by its words after "theme".
+help_screen_text() {
+  case "$1" in
+    "") root_help_text ;;
+    background) background_help_text ;;
+    "background mode") background_mode_help_text ;;
+    "background source") background_source_help_text ;;
+    browsers) browsers_help_text ;;
+    current) current_help_text ;;
+    opacity) opacity_help_text ;;
+    schedule) schedule_help_text ;;
+    sync) sync_help_text ;;
+    *) return 1 ;;
   esac
+}
 
-  local synopsis
-  synopsis=$(commands_table | grep -E "^  ${verb}( |\$)" || true)
+# A command's row as "<signature>\t<description>", or nothing when the screen
+# lists no such command. Args: $1 the words of the screen, $2 the command.
+command_row() {
+  help_screen_text "$1" | awk -v name="$2" '
+    /^[A-Z]/ { section = $0; next }
+    section == "Commands" && /^  [a-z]/ && $1 == name {
+      row = substr($0, 3)
+      match(row, /  +/)
+      print substr(row, 1, RSTART - 1) "\t" substr(row, RSTART + RLENGTH)
+    }'
+}
 
-  if [[ -z "$synopsis" ]]; then
-    usage
+# A command's own lines from the Examples of the screen that lists it.
+command_examples() {
+  help_screen_text "$1" | awk -v command="theme ${1:+$1 }$2" '
+    /^[A-Z]/ { section = $0; next }
+    section == "Examples" && index($0 " ", "  " command " ") == 1'
+}
+
+# Prints a screen's plain text from stdin, styled where the optional formatting
+# library is loaded. print_section spaces itself, so the blank lines around a
+# header go with the header's underline.
+print_help_screen() {
+  if ! command -v print_section &>/dev/null; then
+    cat
     return
   fi
 
-  # The table pads the signature out to the description with two spaces or more,
-  # and no description contains a run of two.
-  if [[ "$synopsis" =~ ^[[:space:]]+(.*[^[:space:]])[[:space:]][[:space:]]+(.*)$ ]]; then
-    echo "Usage: theme ${BASH_REMATCH[1]}"
-    echo ""
-    echo "  ${BASH_REMATCH[2]}"
-  else
-    echo "Usage: theme $verb"
-  fi
-
-  echo ""
-  echo "Every command: theme help"
+  local -a lines=()
+  mapfile -t lines
+  local i line section="" after_header=false
+  for ((i = 0; i < ${#lines[@]}; i++)); do
+    line="${lines[i]}"
+    if [[ "${lines[i + 1]:-}" =~ ^(=+|-+)$ ]]; then
+      section="$line"
+      if [[ "${lines[i + 1]}" == =* || "$section" == "Examples" ]]; then
+        print_section "$section" "yellow"
+      else
+        print_section "$section" "blue"
+      fi
+      after_header=true
+      i=$((i + 1))
+      continue
+    fi
+    if [[ -z "$line" ]] && [[ "$after_header" == true || "${lines[i + 2]:-}" =~ ^(=+|-+)$ ]]; then
+      continue
+    fi
+    after_header=false
+    if [[ "$section" == "Examples" && "$line" =~ ^\ \ (theme.*[^\ ])(\ +#.*)$ ]]; then
+      echo "  $(print_cyan "${BASH_REMATCH[1]}")${BASH_REMATCH[2]}"
+    elif [[ "$section" == "Examples" && "$line" == "  theme "* ]]; then
+      echo "  $(print_cyan "${line:2}")"
+    else
+      echo "$line"
+    fi
+  done
 }
 
-#==============================================================================
-# SUBCOMMAND USAGE FUNCTIONS
-#==============================================================================
+# Answers a request for help on the command that these words name. A command
+# with a screen of its own gets that screen, and any other its usage line,
+# description and example. Words naming no command get the screen above them.
+show_help() {
+  local path="" word
+  for word in "$@"; do
+    if help_screen_text "${path:+$path }$word" &>/dev/null; then
+      path="${path:+$path }$word"
+    elif show_command_help "$path" "$word"; then
+      return
+    else
+      break
+    fi
+  done
+  help_screen_text "$path" | print_help_screen
+}
 
-background_usage() {
-  if command -v print_section &>/dev/null; then
-    print_section "Background Management" "yellow"
+# Args: $1 the words of the screen that lists the command, $2 the command.
+# Fails when that screen lists no such command.
+show_command_help() {
+  local path="$1" name="$2"
+  local row signature description examples
+  row=$(command_row "$path" "$name")
+  [[ -n "$row" ]] || return 1
+  IFS=$'\t' read -r signature description <<<"$row"
+  examples=$(command_examples "$path" "$name")
 
-    print_section "Commands" "blue"
-    cat <<'EOF'
-  current              Show current background
-  rotate               Rotate to new background (keep theme)
-  list                 List all available backgrounds
-  like [note]          Like current background (for this theme)
-  dislike [note]       Dislike current background (for this theme)
-  reject <reason>      Reject background for this theme
-  history              Show background history
-  rank [--global]      Show background rankings
-  pre-generate         Pre-generate all backgrounds (instant switching)
-  cache-clear          Clear background cache
-EOF
-
-    print_section "Subcommands" "blue"
-    cat <<'EOF'
-  mode                 Choose which backgrounds rotate, or turn them off (run for usage)
-  source               Manage source images (run for usage)
-EOF
-
-    print_section "Examples" "yellow"
-    echo "  $(print_cyan "theme background current")           # Show current"
-    echo "  $(print_cyan "theme background rotate")            # New background"
-    echo "  $(print_cyan "theme background mode set recolor")  # Only recolor mode"
-    echo "  $(print_cyan "theme background source add ~/pics") # Add source images"
-
+  echo "Usage: theme ${path:+$path }$signature"
+  echo ""
+  echo "  $description"
+  echo ""
+  echo "Example:"
+  echo "${examples:-  theme ${path:+$path }$name}"
+  echo ""
+  if [[ -n "$path" ]]; then
+    echo "Every $path command: theme $path --help"
   else
-    cat <<'EOF'
+    echo "Every command: theme help"
+  fi
+}
+
+background_help_text() {
+  cat <<'EOF'
 Background Management
 =====================
 
@@ -237,43 +241,16 @@ Subcommands
 
 Examples
 --------
-  theme background current           # Show current
-  theme background rotate            # New background
-  theme background mode set recolor  # Only recolor mode
-  theme background source add ~/pics # Add source images
+  theme background current                  # Show current
+  theme background rotate                   # New background
+  theme background reject "clashes at dusk" # Skip this one under this theme
+  theme background mode set recolor         # Only recolor mode
+  theme background source add ~/pics        # Add source images
 EOF
-  fi
 }
 
-background_mode_usage() {
-  if command -v print_section &>/dev/null; then
-    print_section "Background Mode Settings" "yellow"
-
-    print_section "Commands" "blue"
-    cat <<'EOF'
-  current              Show currently enabled modes
-  list                 Show all available modes
-  set <modes...>       Set exact modes to use
-  add <mode>           Add mode to current set
-  remove <mode>        Remove mode from current set
-  all                  Enable all modes (default)
-  none                 Turn backgrounds off; theme apply leaves the desktop alone
-EOF
-
-    print_section "Available Modes" "blue"
-    echo ""
-    print_background_mode_choices
-
-    print_section "Examples" "yellow"
-    echo "  $(print_cyan "theme background mode current")"
-    echo "  $(print_cyan "theme background mode set generated:plasma ascii")"
-    echo "  $(print_cyan "theme background mode add ascii")"
-    echo "  $(print_cyan "theme background mode remove lowpoly")"
-    echo "  $(print_cyan "theme background mode all")"
-    echo "  $(print_cyan "theme background mode none")"
-
-  else
-    cat <<'EOF'
+background_mode_help_text() {
+  cat <<'EOF'
 Background Mode Settings
 ========================
 
@@ -287,6 +264,12 @@ Commands
   all                  Enable all modes (default)
   none                 Turn backgrounds off; theme apply leaves the desktop alone
 
+Available Modes
+---------------
+EOF
+  print_background_mode_choices
+  cat <<'EOF'
+
 Examples
 --------
   theme background mode current
@@ -296,35 +279,10 @@ Examples
   theme background mode all
   theme background mode none
 EOF
-  fi
 }
 
-background_source_usage() {
-  if command -v print_section &>/dev/null; then
-    print_section "Background Source Images" "yellow"
-
-    print_section "Commands" "blue"
-    cat <<'EOF'
-  list                 List configured sources
-  add <path>           Add image or directory for recoloring
-  remove <path>        Remove a source
-  verify               Check for broken source paths
-  clean                Remove broken source entries
-EOF
-
-    print_section "About Sources" "blue"
-    echo "  Sources are path references (not copied). When using"
-    echo "  'recolor' mode, gowall converts images to match your"
-    echo "  current theme's color palette."
-
-    print_section "Examples" "yellow"
-    echo "  $(print_cyan "theme background source list")"
-    echo "  $(print_cyan "theme background source add ~/Pictures/wallpapers")"
-    echo "  $(print_cyan "theme background source add ~/photo.jpg")"
-    echo "  $(print_cyan "theme background source verify")"
-
-  else
-    cat <<'EOF'
+background_source_help_text() {
+  cat <<'EOF'
 Background Source Images
 ========================
 
@@ -347,9 +305,9 @@ Examples
   theme background source list
   theme background source add ~/Pictures/wallpapers
   theme background source add ~/photo.jpg
+  theme background source remove ~/photo.jpg
   theme background source verify
 EOF
-  fi
 }
 
 # Ghostty on macOS reads background-opacity only at launch, so a reload cannot reach it.
@@ -361,30 +319,8 @@ print_opacity_result() {
   fi
 }
 
-opacity_usage() {
-  if command -v print_section &>/dev/null; then
-    print_section "Opacity Management" "yellow"
-
-    print_section "Commands" "blue"
-    cat <<'EOF'
-  current              Show current opacity
-  set <0-100>          Set opacity to specific value
-  up                   Increase opacity by 5%
-  down                 Decrease opacity by 5%, no lower than 50%
-EOF
-
-    print_section "Notes" "blue"
-    echo "  Open terminals change at once. Ghostty on macOS needs a restart."
-    echo "  Value 100 = fully opaque, 0 = fully transparent."
-
-    print_section "Examples" "yellow"
-    echo "  $(print_cyan "theme opacity current")    # Show current"
-    echo "  $(print_cyan "theme opacity set 90")     # Set to 90%"
-    echo "  $(print_cyan "theme opacity up")         # Increase 5%"
-    echo "  $(print_cyan "theme opacity down")       # Decrease 5%"
-
-  else
-    cat <<'EOF'
+opacity_help_text() {
+  cat <<'EOF'
 Opacity Management
 ==================
 
@@ -407,29 +343,10 @@ Examples
   theme opacity up         # Increase 5%
   theme opacity down       # Decrease 5%
 EOF
-  fi
 }
 
-current_usage() {
-  if command -v print_section &>/dev/null; then
-    print_section "Current Theme" "yellow"
-    echo "  The theme applied on this machine. theme apply and theme random set it."
-
-    print_section "Commands" "blue"
-    cat <<'EOF'
-  current              Show the current theme and its history, after a sync
-  current show         Print its id, name and Neovim colorscheme from local state, with no sync
-EOF
-
-    print_section "Options" "blue"
-    echo "  --json               With show, print JSON as schemas/current-show.schema.json describes"
-
-    print_section "Examples" "yellow"
-    echo "  $(print_cyan "theme current")                # Show the current theme and its history"
-    echo "  $(print_cyan "theme current show --json")    # Print it as JSON, offline"
-
-  else
-    cat <<'EOF'
+current_help_text() {
+  cat <<'EOF'
 Current Theme
 =============
   The theme applied on this machine. theme apply and theme random set it.
@@ -448,31 +365,10 @@ Examples
   theme current                # Show the current theme and its history
   theme current show --json    # Print it as JSON, offline
 EOF
-  fi
 }
 
-sync_usage() {
-  if command -v print_section &>/dev/null; then
-    print_section "Sync Management" "yellow"
-
-    print_section "Commands" "blue"
-    cat <<'EOF'
-  status               Show sync status
-  init                 Initialize sync (creates GitHub Gist)
-  push                 Manual push to remote
-  pull                 Manual pull from remote
-  on                   Enable automatic sync
-  off                  Disable automatic sync
-EOF
-
-    print_section "Examples" "yellow"
-    echo "  $(print_cyan "theme sync status")   # Check sync state"
-    echo "  $(print_cyan "theme sync init")     # Set up sync"
-    echo "  $(print_cyan "theme sync push")     # Force push"
-    echo "  $(print_cyan "theme sync pull")     # Force pull"
-
-  else
-    cat <<'EOF'
+sync_help_text() {
+  cat <<'EOF'
 Sync Management
 ===============
 
@@ -492,22 +388,24 @@ Examples
   theme sync push     # Force push
   theme sync pull     # Force pull
 EOF
-  fi
 }
 
-schedule_usage_commands() {
-  cat <<'EOF'
+schedule_help_text() {
+  local idle_minutes=$((THEME_SCHEDULE_IDLE_SECONDS / 60))
+  local login1="busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session SetIdleHint"
+  cat <<EOF
+Theme Schedule
+==============
+
+Commands
+--------
   status               Show whether the schedule is on and when the next change is due
   on                   Install the timer: systemd on Linux, launchd on macOS
   off                  Remove the timer
   run                  Check once, and change the theme if its turn is due (the timer runs this)
-EOF
-}
 
-schedule_usage_rules() {
-  local idle_minutes=$((THEME_SCHEDULE_IDLE_SECONDS / 60))
-  local login1="busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session SetIdleHint"
-  cat <<EOF
+How it decides
+--------------
   The theme changes at $(_schedule_turn_times), local time.
   Each change lands at the first check within $THEME_SCHEDULE_WINDOW_MINUTES minutes of its turn that
   finds you at the machine. A turn you are away for is skipped, so changes missed
@@ -541,72 +439,16 @@ schedule_usage_rules() {
   A systemd unit there cannot start Windows programs, so a scheduled change
   leaves the Windows wallpaper as it is. WSL stops an idle distro, and the timer
   with it, once its last terminal closes.
-EOF
-}
-
-schedule_usage() {
-  if command -v print_section &>/dev/null; then
-    print_section "Theme Schedule" "yellow"
-
-    print_section "Commands" "blue"
-    schedule_usage_commands
-
-    print_section "How it decides" "blue"
-    schedule_usage_rules
-
-    print_section "Examples" "yellow"
-    echo "  $(print_cyan "theme schedule on")       # Start changing themes on the timer"
-    echo "  $(print_cyan "theme schedule status")   # When the next change is due"
-
-  else
-    cat <<'EOF'
-Theme Schedule
-==============
-
-Commands
---------
-EOF
-    schedule_usage_commands
-    cat <<'EOF'
-
-How it decides
---------------
-EOF
-    schedule_usage_rules
-    cat <<'EOF'
 
 Examples
 --------
   theme schedule on       # Start changing themes on the timer
   theme schedule status   # When the next change is due
 EOF
-  fi
 }
 
-browsers_usage() {
-  if command -v print_section &>/dev/null; then
-    print_section "Browser Theme Diagnostics" "yellow"
-
-    print_section "Description" "blue"
-    cat <<'EOF'
-  Show detected browsers and their theme configuration status.
-EOF
-
-    print_section "Setup Required" "blue"
-    cat <<'EOF'
-  For userChrome.css to work, enable in each browser's about:config:
-    toolkit.legacyUserProfileCustomizations.stylesheets = true
-  Then restart the browser.
-EOF
-
-    print_section "Theme Application" "blue"
-    cat <<'EOF'
-  Themes are applied automatically when running 'theme apply'.
-  Browser restart required for changes to take effect.
-EOF
-
-  else
-    cat <<'EOF'
+browsers_help_text() {
+  cat <<'EOF'
 Browser Theme Diagnostics
 =========================
 
@@ -625,7 +467,6 @@ Theme Application
   Themes are applied automatically when running 'theme apply'.
   Browser restart required for changes to take effect.
 EOF
-  fi
 }
 
 #==============================================================================
@@ -661,10 +502,6 @@ show_current_from_local_state() {
       --json)
         as_json=true
         shift
-        ;;
-      --help | -h)
-        current_usage
-        return
         ;;
       *)
         _current_usage_error "unknown option: $1"
@@ -1679,16 +1516,22 @@ main() {
     esac
   fi
 
-  # Every verb answers --help instead of taking it as its message argument.
-  # `theme reject --help` otherwise rejects the current theme with "--help" as
-  # the reason, `theme like`/`dislike`/`note` write a history record saying the
-  # same, and `theme random --help` applies a random theme.
-  case "${2:-}" in
-    --help | -h)
-      verb_usage "${1:-}"
-      exit 0
-      ;;
-  esac
+  # Every command answers --help, wherever on the line it stands, instead of
+  # acting or taking it as a message. `theme reject --help` otherwise rejects the
+  # current theme with "--help" as the reason, and `theme background mode none
+  # --help` turns the backgrounds off.
+  local wants_help=false
+  local -a command_words=()
+  for arg in "$@"; do
+    case "$arg" in
+      --help | -h) wants_help=true ;;
+      *) command_words+=("$arg") ;;
+    esac
+  done
+  if [[ "$wants_help" == true ]]; then
+    show_help "${command_words[@]+"${command_words[@]}"}"
+    exit 0
+  fi
 
   case "${1:-}" in
     change)
@@ -1789,8 +1632,8 @@ main() {
       ;;
     opacity)
       case "${2:-}" in
-        "" | --help | -h)
-          opacity_usage
+        "")
+          show_help opacity
           ;;
         current)
           echo "Background opacity: $(get_current_opacity)"
@@ -1824,8 +1667,8 @@ main() {
       ;;
     background)
       case "${2:-}" in
-        "" | --help | -h)
-          background_usage
+        "")
+          show_help background
           ;;
         current)
           # Show current background info
@@ -1957,8 +1800,8 @@ main() {
           ;;
         mode)
           case "${3:-}" in
-            "" | --help | -h)
-              background_mode_usage
+            "")
+              show_help background mode
               ;;
             list)
               echo ""
@@ -2186,8 +2029,8 @@ main() {
           ;;
         source)
           case "${3:-}" in
-            "" | --help | -h)
-              background_source_usage
+            "")
+              show_help background source
               ;;
             add)
               if [[ -z "${4:-}" ]]; then
@@ -2261,8 +2104,8 @@ main() {
       ;;
     sync)
       case "${2:-}" in
-        "" | --help | -h)
-          sync_usage
+        "")
+          show_help sync
           ;;
         init)
           sync_init
@@ -2300,8 +2143,8 @@ main() {
       ;;
     schedule)
       case "${2:-}" in
-        "" | --help | -h)
-          schedule_usage
+        "")
+          show_help schedule
           ;;
         status)
           schedule_status
@@ -2325,8 +2168,8 @@ main() {
       echo "theme $(get_version)"
       exit 0
       ;;
-    "" | help | --help | -h)
-      usage
+    "" | help)
+      show_help
       ;;
     *)
       echo "theme: unknown command '$1' — see theme --help" >&2

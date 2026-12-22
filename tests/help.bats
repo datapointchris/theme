@@ -3,16 +3,17 @@
 #
 # The verbs carrying free text read it as "$*", so a --help reaching one becomes
 # the message rather than a request for help: `theme reject --help` hides the
-# current theme with "--help" as the reason, `like`/`dislike`/`note` write a
-# history record saying the same, and `theme random --help` applies a random
-# theme. main() answers the flag before dispatch for that reason.
+# current theme with "--help" as the reason, and `like`/`dislike`/`note` write a
+# history record saying the same. A verb that ignores its arguments acts, so
+# `theme background mode none --help` turns the backgrounds off. main() answers
+# the flag before dispatch for that reason.
 #
-# The verb list is read out of the help screen rather than written here, so a
-# command added to the table is covered without a new test.
+# The command tree is read out of the help screens rather than written here, so a
+# command added to a screen is covered without a new test.
 #
-# The same screens are the command tree that every command a hint, an error or
-# an example prints is walked against, so renaming a command fails here rather
-# than sending a reader to "unknown command".
+# Every command a hint, an error or an example prints is walked against the same
+# tree, so renaming a command fails here rather than sending a reader to
+# "unknown command".
 
 load "$HOME/.local/lib/bats-support/load.bash"
 load "$HOME/.local/lib/bats-assert/load.bash"
@@ -36,12 +37,9 @@ help_screen_verbs() {
     | awk '/^  [a-z]/ { print $1 }'
 }
 
-assert_no_history() {
-  [[ ! -s "$THEME_HISTORY_FILE" ]] || {
-    echo "history written by a help request:" >&2
-    cat "$THEME_HISTORY_FILE" >&2
-    return 1
-  }
+# Every file under the sandboxed home, with its contents summed.
+home_contents() {
+  find "$HOME" -type f -exec cksum {} +
 }
 
 @test "the help screen lists every verb the tables carry" {
@@ -53,31 +51,31 @@ assert_no_history() {
   assert_line "sync"
 }
 
-@test "every verb on the help screen answers --help without acting" {
-  local verb
-  while read -r verb; do
-    run "$THEME_ROOT/bin/theme" "$verb" --help
-    [[ "$status" -eq 0 ]] || fail "theme $verb --help exited $status: $output"
-    [[ -n "$output" ]] || fail "theme $verb --help printed nothing"
-    assert_no_history
-  done < <(help_screen_verbs)
+@test "every command in the tree answers --help and -h anywhere on the line without acting" {
+  # Stubbed so a command that acts reaches no live timer, gist or desktop.
+  local program
+  for program in systemctl launchctl gh tmux pkill; do
+    stub_command "$program" 1
+  done
+
+  local before path kind
+  local -a words
+  before=$(home_contents)
+  while IFS='|' read -r path kind; do
+    read -ra words <<<"$path"
+    run "$THEME_ROOT/bin/theme" "${words[@]}" "an argument" -h
+    [[ "$status" -eq 0 && -n "$output" ]] || fail "theme $path 'an argument' -h exited $status: $output"
+    assert_equal "$path: $(home_contents)" "$path: $before"
+  done < <(command_tree "")
 }
 
-@test "every verb answers -h the same way" {
-  local verb
-  while read -r verb; do
-    run "$THEME_ROOT/bin/theme" "$verb" -h
-    [[ "$status" -eq 0 ]] || fail "theme $verb -h exited $status: $output"
-    assert_no_history
-  done < <(help_screen_verbs)
-}
-
-@test "a flat verb gets its own synopsis, not the whole screen" {
-  local full
-  full=$("$THEME_ROOT/bin/theme" help 2>&1)
-  run "$THEME_ROOT/bin/theme" reject --help
-  assert_success
-  [[ -n "$output" && "$output" != "$full" ]] || fail "reject --help printed the full screen"
+@test "a command with no screen of its own gets its own help, not the screen above it" {
+  local parent
+  for parent in "" background; do
+    run "$THEME_ROOT/bin/theme" $parent reject --help
+    assert_success
+    refute_output "$("$THEME_ROOT/bin/theme" $parent --help)"
+  done
 }
 
 @test "bare theme is a request for help, not a usage error" {
@@ -87,9 +85,8 @@ assert_no_history() {
 
 # Prints "<command path>|leaf" or "<command path>|node" for every command under
 # the path given, read from that path's help screen. A screen lists what runs
-# under Commands and what has a screen of its own under Subcommands. Only a
-# Subcommands entry is asked for its help, because a leaf below the first word
-# takes --help as an argument and runs.
+# under Commands and what has a screen of its own under Subcommands, so only a
+# Subcommands entry is asked for the commands below it.
 command_tree() {
   local prefix="$1" name kind
   local -a words=()
