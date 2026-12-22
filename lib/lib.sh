@@ -103,8 +103,11 @@ get_theme_names() {
     return 1
   fi
 
+  local dir
   for dir in "$THEMES_DIR"/*/; do
-    [[ -d "$dir" ]] && basename "$dir"
+    [[ -d "$dir" ]] || continue
+    dir="${dir%/}"
+    echo "${dir##*/}"
   done
 }
 
@@ -115,9 +118,10 @@ get_theme_by_name() {
 
   if [[ ! -f "$theme_file" ]]; then
     # Try case-insensitive match
+    local dir dir_name
     for dir in "$THEMES_DIR"/*/; do
-      local dir_name
-      dir_name=$(basename "$dir")
+      dir_name="${dir%/}"
+      dir_name="${dir_name##*/}"
       if [[ "${dir_name,,}" == "${name,,}" ]]; then
         theme_file="$THEMES_DIR/$dir_name/theme.yml"
         break
@@ -145,9 +149,11 @@ get_theme_mapping() {
   APP="$app" yq ".meta.$app // \"\"" "$theme_file"
 }
 
-# Convert input to canonical theme directory name
+# Convert input to canonical theme directory name. One apply calls this for every
+# app, so the two passes over the directory names start no process.
 theme_name_to_canonical() {
   local input="$1"
+  local dir dir_name
 
   # Exact match against the listing, not `[[ -d "$THEMES_DIR/$input" ]]`. macOS
   # is case-insensitive, so the -d test accepted "Gruvbox-Dark-Hard" as already
@@ -157,18 +163,18 @@ theme_name_to_canonical() {
   # stats split one theme across two names. normalize_theme in storage.sh undoes
   # that damage in existing history.
   for dir in "$THEMES_DIR"/*/; do
-    local exact_name
-    exact_name=$(basename "$dir")
-    if [[ "$exact_name" == "$input" ]]; then
-      echo "$exact_name"
+    dir_name="${dir%/}"
+    dir_name="${dir_name##*/}"
+    if [[ "$dir_name" == "$input" ]]; then
+      echo "$dir_name"
       return
     fi
   done
 
   # Try case-insensitive match
   for dir in "$THEMES_DIR"/*/; do
-    local dir_name
-    dir_name=$(basename "$dir")
+    dir_name="${dir%/}"
+    dir_name="${dir_name##*/}"
     if [[ "${dir_name,,}" == "${input,,}" ]]; then
       echo "$dir_name"
       return
@@ -289,7 +295,7 @@ set_current_theme() {
 # the current file and that theme's theme.yml and nothing else, so it never
 # syncs and answers offline. The file holds the canonical id that apply wrote,
 # so the theme.yml path is built from it directly rather than through
-# theme_name_to_canonical, which forks once per theme directory.
+# theme_name_to_canonical, which scans every theme directory.
 current_theme_record_json() {
   local id theme_file
   id=$(get_current_theme)
