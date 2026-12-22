@@ -189,7 +189,7 @@ show_help() {
       break
     fi
   done
-  help_screen_text "$path" | print_help_screen
+  help_screen_text "$path" | wrap_to_terminal_width | print_help_screen
 }
 
 # Args: $1 the words of the screen that lists the command, $2 the command.
@@ -202,18 +202,20 @@ show_command_help() {
   IFS=$'\t' read -r signature description <<<"$row"
   examples=$(command_examples "$path" "$name")
 
-  echo "Usage: theme ${path:+$path }$signature"
-  echo ""
-  echo "  $description"
-  echo ""
-  echo "Example:"
-  echo "${examples:-  theme ${path:+$path }$name}"
-  echo ""
-  if [[ -n "$path" ]]; then
-    echo "Every $path command: theme $path --help"
-  else
-    echo "Every command: theme help"
-  fi
+  {
+    echo "Usage: theme ${path:+$path }$signature"
+    echo ""
+    echo "  $description"
+    echo ""
+    echo "Example:"
+    echo "${examples:-  theme ${path:+$path }$name}"
+    echo ""
+    if [[ -n "$path" ]]; then
+      echo "Every $path command: theme $path --help"
+    else
+      echo "Every command: theme help"
+    fi
+  } | wrap_to_terminal_width
 }
 
 background_help_text() {
@@ -1859,7 +1861,7 @@ main() {
               echo "Available Background Modes"
               echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
               echo ""
-              print_background_mode_choices
+              print_background_mode_choices | wrap_to_terminal_width
               ;;
             current)
               echo ""

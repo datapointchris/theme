@@ -2514,6 +2514,55 @@ apply_random() {
   apply_theme "$random_theme" "$trigger"
 }
 
+# The width to wrap output at: the picker's preview pane, then the terminal, and
+# 80 where nothing reports one. The terminal is asked through /dev/tty, because
+# stdout is a pipe wherever this is called for a filter.
+terminal_width() {
+  local columns="${FZF_PREVIEW_COLUMNS:-${COLUMNS:-}}"
+  if ! [[ "$columns" =~ ^[1-9][0-9]*$ ]]; then
+    columns=$({ stty size </dev/tty | cut -d' ' -f2; } 2>/dev/null || true)
+  fi
+  if ! [[ "$columns" =~ ^[1-9][0-9]*$ ]]; then
+    columns=80
+  fi
+  echo "$columns"
+}
+
+# Wraps plain text from stdin at terminal_width, and only the lines wider than
+# it. In a row, the last cell is what follows a run of two spaces or a leading
+# "Label: ", and its continuation lines start under it. Other text continues at
+# its own indent. A line made to be copied is never broken: one indented by four
+# or more, or the command on an Examples line.
+wrap_to_terminal_width() {
+  awk -v width="$(terminal_width)" '
+    /^[A-Z]/ { in_examples = /^Examples?:?$/ }
+    {
+      match($0, /^ */)
+      column = RLENGTH
+      if (length($0) <= width || column >= 4) { print; next }
+
+      rest = substr($0, column + 1)
+      if (match(rest, /[^ ]  +[^ ]/)) column += RSTART + RLENGTH - 2
+      else if (match(rest, / # /) && in_examples) column += RSTART
+      else if (in_examples) { print; next }
+      else if (match(rest, /^[A-Z][A-Za-z]*( [a-z]+)*: /)) column += RLENGTH
+
+      line = substr($0, 1, column)
+      cell = substr($0, column + 1)
+      pad = line
+      gsub(/./, " ", pad)
+      if (cell ~ /^# /) pad = pad "# "
+
+      count = split(cell, words, " ")
+      for (i = 1; i <= count; i++) {
+        if (i == 1) line = line words[i]
+        else if (length(line) + 1 + length(words[i]) <= width) line = line " " words[i]
+        else { print line; line = pad words[i] }
+      }
+      print line
+    }'
+}
+
 # Render the "About" block (theme.yml metadata) — the theme's identity. Shown
 # in the full view. The compact picker preview omits it because the color
 # swatch above already carries this same metadata rendered in-palette.
@@ -2737,5 +2786,5 @@ display_theme_details() {
   else
     _render_theme_history "$theme" 6
     _render_theme_stat_footer "$theme" "$format"
-  fi
+  fi | wrap_to_terminal_width
 }
