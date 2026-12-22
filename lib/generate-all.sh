@@ -144,10 +144,10 @@ echo ""
 
 # Create temp files
 job_list=$(mktemp)
-results_dir=$(mktemp -d)
-trap 'rm -f "$job_list"; rm -rf "$results_dir"' EXIT
+results=$(mktemp)
+trap 'rm -f "$job_list" "$results"' EXIT
 
-# Build job list: script|input|output|theme|gen|results_dir|total
+# Build job list: script|input|output|theme|gen
 for theme in "${themes[@]}"; do
   theme_yml="$THEMES_DIR/$theme/theme.yml"
   for gen in "${generators[@]}"; do
@@ -167,7 +167,7 @@ for theme in "${themes[@]}"; do
       echo "Error: generator '$gen' is in GENERATOR_OUTPUT but $GENERATORS_DIR/$gen.{sh,py} does not exist" >&2
       exit 1
     fi
-    echo "$generator_script|$theme_yml|$output_file|$theme|$gen|$results_dir|$total_jobs"
+    echo "$generator_script|$theme_yml|$output_file|$theme|$gen"
   done
 done >"$job_list"
 
@@ -179,69 +179,59 @@ cores=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
 echo "Running $actual_jobs jobs with $cores parallel workers..."
 echo ""
 
-# Job runner function
+# Runs one job and prints its result as status|theme|generator|microseconds.
+# EPOCHREALTIME without its decimal separator is a whole number of microseconds,
+# so bash subtracts it and no job starts a process to time itself.
 run_job() {
-  IFS='|' read -r script input output theme gen results_dir total <<<"$1"
-  result_file="$results_dir/${theme}__${gen}"
+  IFS='|' read -r script input output theme gen <<<"$1"
 
-  job_start=$EPOCHREALTIME
+  job_start=${EPOCHREALTIME/[.,]/}
+  status=ok
+  "$script" "$input" "$output" >/dev/null 2>&1 || status=fail
+  job_end=${EPOCHREALTIME/[.,]/}
 
-  if "$script" "$input" "$output" >/dev/null 2>&1; then
-    job_end=$EPOCHREALTIME
-    elapsed=$(awk "BEGIN {printf \"%.2f\", $job_end - $job_start}")
-    echo "ok|$elapsed" >"$result_file"
-    done=$(find "$results_dir" -maxdepth 1 -type f | wc -l | tr -d ' ')
-    pct=$((done * 100 / total))
-    printf "✓ %-30s %-18s %6.2fs  [%d/%d %3d%%]\n" "$theme" "$gen" "$elapsed" "$done" "$total" "$pct"
-  else
-    job_end=$EPOCHREALTIME
-    elapsed=$(awk "BEGIN {printf \"%.2f\", $job_end - $job_start}")
-    echo "fail|$elapsed" >"$result_file"
-    done=$(find "$results_dir" -maxdepth 1 -type f | wc -l | tr -d ' ')
-    pct=$((done * 100 / total))
-    printf "✗ %-30s %-18s %6.2fs  [%d/%d %3d%%] FAILED\n" "$theme" "$gen" "$elapsed" "$done" "$total" "$pct"
-  fi
+  echo "$status|$theme|$gen|$((job_end - job_start))"
 }
 export -f run_job
+
+# Reads results as jobs finish and prints a line for each. Counting them here
+# numbers them in finishing order, which parallel's own job number does not.
+print_progress() {
+  local status theme gen microseconds hundredths mark note finished=0
+  while IFS='|' read -r status theme gen microseconds; do
+    finished=$((finished + 1))
+    hundredths=$(((microseconds + 5000) / 10000))
+    mark="✓" note=""
+    [[ "$status" == "ok" ]] || mark="✗" note=" FAILED"
+    printf "%s %-30s %-18s %3d.%02ds  [%d/%d %3d%%]%s\n" "$mark" "$theme" "$gen" \
+      "$((hundredths / 100))" "$((hundredths % 100))" \
+      "$finished" "$total_jobs" "$((finished * 100 / total_jobs))" "$note"
+  done
+}
+
+# The 20 largest total times, summed over one field of the results.
+# Args: <field number> <name width>
+print_largest_times() {
+  awk -F'|' -v field="$1" -v width="$2" '
+    BEGIN { row = "  %-" width "s %8.2fs\n" }
+    { microseconds[$field] += $4 }
+    END {
+      for (name in microseconds)
+        printf row, name, microseconds[name] / 1000000
+    }' "$results" | sort -k2,2nr | head -20
+}
 
 started=$(date +%s.%N)
 
 # Run with GNU parallel
-parallel --jobs "$cores" run_job <"$job_list"
+parallel --jobs "$cores" run_job <"$job_list" | tee "$results" | print_progress
 
 ended=$(date +%s.%N)
 total_elapsed=$(awk "BEGIN {printf \"%.2f\", $ended - $started}")
 
-# Count results and collect timing stats
-success=0
-failed=0
-failed_list=()
-declare -A generator_times
-declare -A theme_times
-
-for result_file in "$results_dir"/*; do
-  [[ -f "$result_file" ]] || continue
-  name=$(basename "$result_file")
-  theme="${name%__*}"
-  gen="${name#*__}"
-
-  IFS='|' read -r status elapsed <"$result_file"
-
-  if [[ "$status" == "ok" ]]; then
-    ((++success))
-  else
-    ((++failed))
-    failed_list+=("$theme/$gen")
-  fi
-
-  # Accumulate times per generator
-  current_gen_time="${generator_times[$gen]:-0}"
-  generator_times[$gen]=$(awk "BEGIN {printf \"%.2f\", $current_gen_time + $elapsed}")
-
-  # Accumulate times per theme
-  current_theme_time="${theme_times[$theme]:-0}"
-  theme_times[$theme]=$(awk "BEGIN {printf \"%.2f\", $current_theme_time + $elapsed}")
-done
+# grep exits 1 on a count of zero, which errexit would take for a failure.
+success=$(grep -c '^ok|' "$results" || true)
+failed=$(grep -c '^fail|' "$results" || true)
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -254,16 +244,12 @@ echo ""
 
 echo "TIME PER GENERATOR (cumulative across all themes):"
 echo "──────────────────────────────────────────────────"
-for gen in $(echo "${!generator_times[@]}" | tr ' ' '\n' | sort); do
-  printf "  %-20s %8.2fs\n" "$gen" "${generator_times[$gen]}"
-done | sort -t$'\t' -k2 -rn | head -20
+print_largest_times 3 20
 echo ""
 
 echo "TIME PER THEME (cumulative across all generators):"
 echo "──────────────────────────────────────────────────"
-for theme in $(echo "${!theme_times[@]}" | tr ' ' '\n' | sort); do
-  printf "  %-30s %8.2fs\n" "$theme" "${theme_times[$theme]}"
-done | sort -t$'\t' -k2 -rn | head -20
+print_largest_times 2 30
 echo ""
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -271,8 +257,6 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 if [[ $failed -gt 0 ]]; then
   echo ""
   echo "FAILED JOBS:"
-  for f in "${failed_list[@]}"; do
-    echo "  - $f"
-  done
+  awk -F'|' '$1 == "fail" { print "  - " $2 "/" $3 }' "$results" | sort
   exit 1
 fi
