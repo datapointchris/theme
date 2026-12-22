@@ -5,11 +5,14 @@
 
 set -euo pipefail
 
-# Source the library (handle symlinks)
+# Follows the link chain back to the checkout, since the installer puts a link
+# to this file on PATH. readlink without -f reads one link on GNU and BSD alike.
 SCRIPT_PATH="${BASH_SOURCE[0]:-$0}"
-if [[ -L "$SCRIPT_PATH" ]]; then
-  SCRIPT_PATH="$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$SCRIPT_PATH")"
-fi
+while [[ -L "$SCRIPT_PATH" ]]; do
+  LINK_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd -P)"
+  SCRIPT_PATH="$(readlink "$SCRIPT_PATH")"
+  [[ "$SCRIPT_PATH" == /* ]] || SCRIPT_PATH="$LINK_DIR/$SCRIPT_PATH"
+done
 SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
 THEME_APP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
