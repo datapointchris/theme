@@ -2,15 +2,17 @@
 
 ## Key Finding
 
-The theme.yml files contain explicit `syntax_*` fields in the extended palette that specify the author's intended colors for each syntax element. **Our neovim generator completely ignores these and uses base16 mappings instead.**
+A theme.yml can declare `syntax_*` fields in its extended palette. They hold the colors the theme's author intended for each syntax element. **A mapping from base16 slots alone gets most of them wrong for some themes.** It matched one element in seven for Kanagawa, and six in seven for Gruvbox.
 
-This is the exact same problem we fixed in the yazi generator - we weren't using the extended palette!
+This is why the Neovim generator reads the extended key first and uses a base16 slot only as the fallback. The yazi generator follows the same rule.
 
-## Comparison: Generated vs Author's Intent
+## Comparison: Base16 Mapping vs Author's Intent
+
+Each table compares the base16 fallback for an element with the `syntax_*` value that the theme.yml held when this was measured. Four of the measured Rose-Pine values differ from the ones in `themes/rose-pine/theme.yml`: comment, number, function, and keyword. That file is the authority on the theme's colors.
 
 ### Kanagawa
 
-| Element | Our Generator (base16) | Author's Intent (syntax_*) | Match? |
+| Element | Base16 mapping | Author's Intent (syntax_*) | Match? |
 | --- | --- | --- | --- |
 | comment | base03 → #727169 | syntax_comment: #727169 | ✓ |
 | string | base0B → #76946a (autumnGreen) | syntax_string: #98bb6c (springGreen) | ✗ |
@@ -24,7 +26,7 @@ This is the exact same problem we fixed in the yazi generator - we weren't using
 
 ### Gruvbox
 
-| Element | Our Generator (base16) | Author's Intent (syntax_*) | Match? |
+| Element | Base16 mapping | Author's Intent (syntax_*) | Match? |
 | --- | --- | --- | --- |
 | comment | base03 → #665c54 | syntax_comment: #928374 | ✗ |
 | string | base0B → #b8bb26 | syntax_string: #b8bb26 | ✓ |
@@ -38,7 +40,7 @@ This is the exact same problem we fixed in the yazi generator - we weren't using
 
 ### Rose-Pine
 
-| Element | Our Generator (base16) | Author's Intent (syntax_*) | Match? |
+| Element | Base16 mapping | Author's Intent (syntax_*) | Match? |
 | --- | --- | --- | --- |
 | comment | base03 → #6e6a86 | syntax_comment: #6e6a86 | ✓ |
 | string | base0B → #31748f (pine) | syntax_string: #f6c177 (gold) | ✗ |
@@ -50,71 +52,36 @@ This is the exact same problem we fixed in the yazi generator - we weren't using
 
 **Match rate: 2/7 (29%)**
 
-## Why This Matters
+## What a Base16-Only Theme Looks Like
 
-1. **Kanagawa**: Our generated theme shows strings/functions in dull green, when the original plugin uses vibrant springGreen/crystalBlue
-2. **Rose-Pine**: Our generated theme shows strings in dark teal (pine), when the original uses warm gold
-3. **Gruvbox**: Mostly correct, but comment color is wrong (dark gray vs proper gray)
+1. **Kanagawa**: strings and functions share one dull green, where the original plugin uses springGreen and crystalBlue
+2. **Rose-Pine**: strings are dark teal (pine), where the original uses warm gold
+3. **Gruvbox**: mostly correct, but comments are too dark
 
-## Root Cause
+## Why a Fixed Mapping Fails
 
-The neovim generator uses a fixed base16 mapping:
+A base16 slot carries one color, and a fixed mapping gives that slot the same role in every theme. Theme authors do not agree on those roles. Kanagawa draws keywords in oniViolet, which its base16 palette holds in base0E, while Gruvbox draws them in the red it holds in base08.
 
-```python
-"  syn = {",
-f'    comment = M.palette.base03,',
-f'    string = M.palette.base0B,',
-f'    number = M.palette.base0E,',
-# etc...
-```
-
-This ignores the fact that each theme has its own semantic mapping in `syntax_*` fields.
-
-## Connection to Yazi Analysis
-
-In the yazi generator, we learned:
+The yazi generator met the same problem:
 
 1. Different themes have different "philosophies" for color assignment
 2. Extended palette colors should be used when available
 3. Algorithmic detection of theme characteristics improves output
 
-The same principles apply here:
+## How the Generator Applies This
 
-1. Theme authors have specific syntax color intentions
-2. Extended palette contains `syntax_*` fields with these intentions
-3. We should use these fields instead of fixed base16 mappings
+`SEMANTIC_COLORS` in `lib/neovim_highlights.py` holds one row per semantic color. Each row names the color, its extended key, and its base16 fallback:
 
-## Recommendation
+```python
+("comment", "syntax_comment", "base03"),
+("error", "diagnostic_error", "base08"),
+("added", "git_add", "base0B"),
+```
 
-Update the Neovim generator (`lib/generators/neovim.py`) to:
+`get_color` in `lib/generators/neovim.py` returns the extended key when the theme.yml sets it, and the base16 slot otherwise. The table covers the `syntax_*`, `diagnostic_*`, and `git_*` keys. A theme with no extended block still gets a complete colorscheme.
 
-1. **Check for `syntax_*` fields first**:
+These three generated colors show the extended key winning:
 
-   ```python
-   comment = extended.get('syntax_comment', base16['base03'])
-   string = extended.get('syntax_string', base16['base0B'])
-   ```
-
-2. **Also check for diagnostic_* fields**:
-
-   ```python
-   error = extended.get('diagnostic_error', base16['base08'])
-   warning = extended.get('diagnostic_warning', base16['base09'])
-   ```
-
-3. **Use extended git_* fields**:
-
-   ```python
-   added = extended.get('git_add', base16['base0B'])
-   changed = extended.get('git_change', base16['base0A'])
-   ```
-
-This ensures each theme gets the author's intended colors while falling back to base16 for themes without extended fields.
-
-## Validation
-
-After updating, regenerate themes and compare:
-
-- Kanagawa strings should be springGreen (#98bb6c), not autumnGreen (#76946a)
-- Rose-Pine strings should be gold (#f6c177), not pine (#31748f)
-- Gruvbox comments should be gray (#928374), not dark3 (#665c54)
+- Kanagawa strings are springGreen (#98bb6c), not autumnGreen (#76946a)
+- Rose-Pine strings are gold (#f6c177), not pine (#31748f)
+- Gruvbox comments are gray (#928374), not dark3 (#665c54)

@@ -35,8 +35,9 @@ looking here for *why* a rule is the way it is, or for the data behind it.
   and marked completed
 - [Generated vs plugin](neovim/generated-vs-plugin.md) — three generator
   versions compared
-- [Generator analysis](neovim/generator-analysis.md) — the `syntax_*` fields a
-  theme.yml declares and the generator ignores in favor of base16 mappings
+- [Generator analysis](neovim/generator-analysis.md) — how far a base16-only
+  mapping lands from the `syntax_*` fields a theme.yml declares, which is why
+  the generator reads those first
 
 ## yazi/ — derivation of the rules hardcoded in the yazi generator
 
