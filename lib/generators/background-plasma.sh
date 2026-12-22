@@ -8,6 +8,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../theme.sh"
+source "$SCRIPT_DIR/../require-imagemagick.sh"
 
 if [[ $# -lt 2 ]]; then
   echo "Usage: $0 <theme.yml> <output-file> [width] [height]"
@@ -19,6 +20,8 @@ input_file="$1"
 output_file="$2"
 width="${3:-3840}"
 height="${4:-2160}"
+
+require_imagemagick_convert || exit 1
 
 eval "$(load_colors "$input_file")"
 

@@ -4,17 +4,19 @@
 #
 # Converts images to low-poly triangulated art with theme background.
 # Requires: triangle (go install github.com/esimov/triangle/v2/cmd/triangle@latest)
+#           ImageMagick (convert command)
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../theme.sh"
+source "$SCRIPT_DIR/../require-imagemagick.sh"
 
 if [[ $# -lt 3 ]]; then
   echo "Usage: $0 <theme.yml> <source-image> <output-file>"
   echo ""
   echo "Converts source-image to low-poly art with theme background."
-  echo "Requires: triangle"
+  echo "Requires: triangle, and ImageMagick's convert command"
   exit 1
 fi
 
@@ -27,6 +29,8 @@ if ! command -v triangle &>/dev/null; then
   echo "Install with: go install github.com/esimov/triangle/v2/cmd/triangle@latest" >&2
   exit 1
 fi
+
+require_imagemagick_convert || exit 1
 
 if [[ ! -f "$source_image" ]]; then
   echo "Error: Source image not found: $source_image" >&2

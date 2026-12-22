@@ -22,6 +22,7 @@ source "$THEME_APP_DIR/lib/lib.sh"
 source "$THEME_APP_DIR/lib/storage.sh"
 source "$THEME_APP_DIR/lib/sync.sh"
 source "$THEME_APP_DIR/lib/schedule.sh"
+source "$THEME_APP_DIR/lib/require-imagemagick.sh"
 
 # Sourced if present rather than required, so an installation predating this
 # dependency still runs every command it ran before. `theme update` says how to
@@ -1571,10 +1572,7 @@ generate_all_backgrounds() {
   echo "This takes a while (plasma is heavy at 4K) but makes theme switching an instant copy."
   echo ""
 
-  if ! command -v convert &>/dev/null; then
-    echo "Error: ImageMagick not found. Install it with your package manager, for example: brew install imagemagick" >&2
-    exit 1
-  fi
+  require_imagemagick_convert || exit 1
 
   local styles=("${BACKGROUND_GENERATED_STYLES[@]}")
 
