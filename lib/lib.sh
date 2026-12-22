@@ -397,9 +397,6 @@ neovim_colorscheme_available() {
   local config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
   local data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 
-  # Tested rather than globbed: these two carry no metacharacter, so `nullglob`
-  # would not drop them when they do not exist — they would stay in the array as
-  # literal words and the check would answer "found" on every machine.
   local candidate
   for candidate in "$config_home/nvim/colors/$name.lua" "$config_home/nvim/colors/$name.vim"; do
     if [[ -f "$candidate" ]]; then
@@ -407,13 +404,13 @@ neovim_colorscheme_available() {
     fi
   done
 
-  local restore
-  restore=$(shopt -p nullglob globstar)
-  shopt -s nullglob globstar
-  local found=("$data_home"/nvim/**/colors/"$name".lua "$data_home"/nvim/**/colors/"$name".vim)
-  eval "$restore"
-
-  [[ ${#found[@]} -gt 0 ]]
+  # One walk for both names, which ends at the first match. Hidden directories are
+  # pruned because a plugin's .git can hold more of them than its code does. -L
+  # follows a plugin that is a symlink to a working copy. The second find is for a
+  # BSD find without -quit, which exits nonzero there and prints nothing.
+  local walk=(-L "$data_home/nvim" -name '.?*' -prune -o
+    "(" -path "*/colors/$name.lua" -o -path "*/colors/$name.vim" ")" -print)
+  [[ -n "$(find "${walk[@]}" -quit 2>/dev/null || find "${walk[@]}" 2>/dev/null)" ]]
 }
 
 # Warn when Neovim cannot honour the theme being applied.
