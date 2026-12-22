@@ -628,8 +628,7 @@ show_list() {
   current=$(get_current_theme 2>/dev/null || echo "")
 
   local id display marker
-  for id in "${ids[@]}"; do
-    display=$(get_theme_display_info "$id")
+  while IFS=$'\x1f' read -r id display; do
     if [[ "$id" == "$current" ]]; then
       marker="●"
       display="$display (current)"
@@ -644,7 +643,7 @@ show_list() {
     if [[ -n "${reject_date[$id]:-}" ]]; then
       echo "    rejected ${reject_date[$id]:0:10}: ${reject_reason[$id]:-no reason recorded}"
     fi
-  done
+  done < <(printf '%s\n' "${ids[@]}" | theme_display_rows)
 
   echo ""
   if [[ "$status" == "rejected" ]]; then
@@ -796,12 +795,10 @@ change_theme() {
   sync_before_read
 
   # Build list with display names and IDs (tab-separated)
-  local theme_list=""
-  while IFS= read -r theme_id; do
-    local display_info
-    display_info=$(get_theme_display_info "$theme_id")
+  local theme_list="" theme_id display_info
+  while IFS=$'\x1f' read -r theme_id display_info; do
     theme_list+="${display_info}"$'\t'"${theme_id}"$'\n'
-  done < <(list_themes)
+  done < <(list_themes | theme_display_rows)
 
   # Preview pane: the live ANSI color swatch (description + palette drawn in the
   # theme's own colors) followed by this theme's history log and stats footer.
@@ -831,7 +828,6 @@ PREVIEW_EOF
 
   if [[ -n "$selected" ]]; then
     # Extract the theme ID (second field)
-    local theme_id
     theme_id=$(echo "$selected" | cut -f2)
     apply_theme "$theme_id"
   fi
@@ -975,12 +971,10 @@ unreject_theme_interactive() {
   fi
 
   # Build list with display names and IDs (tab-separated)
-  local theme_list=""
-  while IFS= read -r theme_id; do
-    local display_info
-    display_info=$(get_theme_display_info "$theme_id")
+  local theme_list="" theme_id display_info
+  while IFS=$'\x1f' read -r theme_id display_info; do
     theme_list+="${display_info}"$'\t'"${theme_id}"$'\n'
-  done <<<"$theme_ids"
+  done < <(theme_display_rows <<<"$theme_ids")
 
   local preview_script="/tmp/theme-unreject-preview-$$.sh"
   cat >"$preview_script" <<'PREVIEW_EOF'
@@ -1064,7 +1058,6 @@ PREVIEW_EOF
 
   if [[ -n "$selected" ]]; then
     # Extract the theme ID (second field)
-    local theme_id display_info
     theme_id=$(echo "$selected" | cut -f2)
     display_info=$(echo "$selected" | cut -f1)
 
@@ -1206,14 +1199,12 @@ show_rankings() {
     return
   fi
 
-  # Resolve display names once (one yq per theme) and fold them into the JSON so
-  # both sections reuse them. Theme ids -> pretty names come only from theme.yml.
+  # Resolve display names once and fold them into the JSON so both sections reuse
+  # them. Theme ids -> pretty names come only from theme.yml.
   rankings=$(
-    while IFS= read -r theme; do
-      printf '%s\t%s\n' "$theme" "$(get_theme_display_info "$theme")"
-    done < <(echo "$rankings" | jq -r '.[].theme') \
+    echo "$rankings" | jq -r '.[].theme' | theme_display_rows \
       | jq -R -s --argjson r "$rankings" '
-        (split("\n") | map(select(length > 0) | split("\t") | {key: .[0], value: .[1]}) | from_entries) as $dm
+        (split("\n") | map(select(length > 0) | split("\u001f") | {key: .[0], value: .[1]}) | from_entries) as $dm
         | $r | map(.display = ($dm[.theme] // .theme))
       '
   )
@@ -1310,9 +1301,7 @@ PREVIEW_EOF
 
     # Build list: display_name\ttheme_id
     local theme_list
-    theme_list=$(list_themes | while IFS= read -r theme; do
-      local display_info
-      display_info=$(get_theme_display_info "$theme")
+    theme_list=$(list_themes | theme_display_rows | while IFS=$'\x1f' read -r theme display_info; do
       printf "%s\t%s\n" "$display_info" "$theme"
     done)
 

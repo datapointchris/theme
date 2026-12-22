@@ -228,45 +228,64 @@ list_themes() {
   done < <(get_theme_names)
 }
 
+# Reads theme ids on stdin and prints "<id>\x1f<label>" for each, in that order.
+# The label is the display name and where the Neovim colorscheme comes from, or
+# the bare id for a theme with no theme.yml. One yq reads every theme.yml, so a
+# listing costs one process however many themes it holds.
+theme_display_rows() {
+  local id ids=() theme_files=()
+  while IFS= read -r id; do
+    [[ -n "$id" ]] || continue
+    ids+=("$id")
+    if [[ -f "$THEMES_DIR/$id/theme.yml" ]]; then
+      theme_files+=("$THEMES_DIR/$id/theme.yml")
+    fi
+  done
+  [[ ${#ids[@]} -gt 0 ]] || return 0
+
+  # yq prints a row per file in the order given, so a row belongs to the next id
+  # whose file it names. An id with no row of its own keeps its bare id.
+  local theme_file="" display_name="" source_type="" label
+  {
+    IFS=$'\x1f' read -r theme_file display_name source_type || true
+    for id in "${ids[@]}"; do
+      label="$id"
+      if [[ "$theme_file" == "$THEMES_DIR/$id/theme.yml" ]]; then
+        label="${display_name:-$id}"
+        case "$source_type" in
+          generated) label+=" (Generated)" ;;
+          plugin) label+=" (Neovim Plugin)" ;;
+        esac
+        IFS=$'\x1f' read -r theme_file display_name source_type || true
+      fi
+      printf '%s\x1f%s\n' "$id" "$label"
+    done
+  } < <(
+    [[ ${#theme_files[@]} -gt 0 ]] || exit 0
+    SEPARATOR=$'\x1f' yq -N 'filename + strenv(SEPARATOR) + (.meta.display_name // "")
+      + strenv(SEPARATOR) + (.meta.neovim_colorscheme_source // "")' "${theme_files[@]}" 2>/dev/null
+  )
+}
+
+# One theme's label. A list of themes goes through theme_display_rows instead.
 get_theme_display_info() {
-  local theme="$1"
-  local theme_file="$THEMES_DIR/$theme/theme.yml"
-
-  if [[ ! -f "$theme_file" ]]; then
-    echo "$theme"
-    return
-  fi
-
-  local display_name source_type
-  display_name=$(yq '.meta.display_name // ""' "$theme_file" 2>/dev/null)
-  source_type=$(yq '.meta.neovim_colorscheme_source // ""' "$theme_file" 2>/dev/null)
-
-  if [[ -z "$display_name" ]]; then
-    display_name="$theme"
-  fi
-
-  local source_label=""
-  case "$source_type" in
-    generated) source_label=" (Generated)" ;;
-    plugin) source_label=" (Neovim Plugin)" ;;
-  esac
-
-  echo "${display_name}${source_label}"
+  local row
+  row=$(theme_display_rows <<<"$1")
+  echo "${row#*$'\x1f'}"
 }
 
 list_themes_with_status() {
   local current
   current=$(get_current_theme 2>/dev/null || echo "")
 
-  while IFS= read -r theme; do
-    local display_info
-    display_info=$(get_theme_display_info "$theme")
+  local theme display_info
+  while IFS=$'\x1f' read -r theme display_info; do
     if [[ "$theme" == "$current" ]]; then
       echo "● $display_info (current)"
     else
       echo "  $display_info"
     fi
-  done < <(list_themes)
+  done < <(list_themes | theme_display_rows)
 }
 
 count_themes() {
