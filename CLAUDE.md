@@ -267,14 +267,17 @@ it carries the module name, which is the colorscheme's name with hyphens replace
 
 ## What the third-party programs can reach, and why each is accepted
 
-Three outside programs get something of the user's beyond a color file. Each is recorded here
+Four outside programs get something of the user's beyond a color file. Each is recorded here
 by what it reaches, what it gives that nothing safer does, and what one leak would cost.
 
-### `gowall` and `ascii-image-converter` read the user's own photos
+### `gowall`, `ascii-image-converter` and `triangle` read the user's own photos
 
-The `recolor` and `ascii` background modes hand each source image to one of these binaries:
-`lib/generators/background-recolor.sh` runs `gowall convert`, and `background-ascii.sh` runs
-`ascii-image-converter`.
+Three background modes hand each source image to these binaries. Each mode ends in
+`lib/generators/background-recolor.sh`, which runs `gowall convert`:
+
+- `recolor` runs `gowall` alone.
+- `ascii` runs `ascii-image-converter` first, in `background-ascii.sh`.
+- `lowpoly` runs `triangle` first on a scaled copy of the photo, in `background-lowpoly.sh`.
 
 - **What they reach.** Every image under the entries in
   `~/.config/theme/background-sources.conf`. `theme background source add` writes a `file:` or a
@@ -282,17 +285,20 @@ The `recolor` and `ascii` background modes hand each source image to one of thes
   for jpg, jpeg, png and webp. So adding `~/Pictures` hands every photo below it to these
   programs. Their output goes to `~/.cache/theme/backgrounds/`.
 - **Why they are accepted.** Recoloring a photo to a palette, and rendering it as ASCII art, are
-  image work that nothing in this repo or in ImageMagick does as well. The `lowpoly` and
-  `generated:` modes need neither binary, and a user who adds no source never runs them.
-- **Their blast radius.** Neither is pinned. The install hints are `go install ...@latest` and a
+  image work that nothing in this repo or in ImageMagick does as well. `triangle` cuts a photo
+  into the triangles that `lowpoly` is named for. The `generated:` modes need none of the three,
+  and a user who adds no source never runs them.
+- **Their blast radius.** None is pinned. The install hints are `go install ...@latest` and a
   third-party Homebrew tap, so the binary run is whatever those served on the day it was
   installed. A compromised build can read every photo in the configured directories with the
   user's own rights. Keep sources to a wallpaper folder rather than a whole photo library.
 
 ### `gh` pushes the theme history to a gist
 
-`lib/sync.sh` is the only code that calls `gh`, and it does nothing until `theme sync init` has
-run. Development mode turns it off.
+`lib/sync.sh` is the only code that the `theme` command runs `gh` from. It does nothing until
+`theme sync init` has run, and development mode turns it off. Two scripts call `gh` when a person
+runs them by hand. `scripts/split-gist-history.sh` edits the same gist, and
+`scripts/check-plugin-drift.sh` reads plugin repos with `gh api`.
 
 - **What it reaches.** The token `gh auth login` stored, with whatever scopes it carries, and
   one gist whose description is `theme-preferences` (`THEME_GIST_DESCRIPTION`). `gh gist create`
