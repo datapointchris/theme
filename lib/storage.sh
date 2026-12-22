@@ -154,8 +154,21 @@ log_action() {
       + (if $trigger == "" then {} else {trigger: $trigger} end)' >>"$THEME_HISTORY_FILE"
 }
 
+# Runs a command during which every get_history answers from one read of the
+# file. Normalizing the whole history is the slow part of a read, and a display
+# built from many small queries would repeat it for each. Only for a command that
+# writes no history, because it would not see its own rows.
+# Usage: with_history_read_once <command> [args...]
+with_history_read_once() {
+  local history_already_read
+  history_already_read=$(get_history)
+  "$@"
+}
+
 get_history() {
-  if [[ -f "$THEME_HISTORY_FILE" ]]; then
+  if [[ -n "${history_already_read:-}" ]]; then
+    printf '%s\n' "$history_already_read"
+  elif [[ -f "$THEME_HISTORY_FILE" ]]; then
     jq -s "$(_jq_normalize_history) map(normalize) | sort_by(.ts)" "$THEME_HISTORY_FILE"
   else
     echo "[]"

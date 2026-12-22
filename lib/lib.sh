@@ -2788,8 +2788,11 @@ _render_theme_configs() {
 # Args: $1 theme id
 #       $2 format ("full" for 'theme current', "compact" for the change picker)
 display_theme_details() {
-  local theme="$1"
-  local format="${2:-full}"
+  with_history_read_once _render_theme_details "$1" "${2:-full}" | wrap_to_terminal_width
+}
+
+_render_theme_details() {
+  local theme="$1" format="$2"
 
   local display_info
   display_info=$(get_theme_display_info "$theme")
@@ -2808,5 +2811,5 @@ display_theme_details() {
   else
     _render_theme_history "$theme" 6
     _render_theme_stat_footer "$theme" "$format"
-  fi | wrap_to_terminal_width
+  fi
 }
