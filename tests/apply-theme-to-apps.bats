@@ -22,7 +22,6 @@ setup() {
 
   stub_command bat
   stub_command delta
-  set_background_mode none
 
   make_fixture_theme alpha-dark "Alpha Dark" generated >/dev/null
   local artifact

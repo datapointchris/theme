@@ -200,7 +200,11 @@ it carries the module name, which is the colorscheme's name with hyphens replace
 - **An apply discards stderr, so a warning needs the array and not `echo`.**
   `apply_theme_to_apps` calls every `apply_*` as `apply_x "$theme" 2>/dev/null`, which keeps `cp`
   and reload noise off the screen and throws away anything written to stderr during an apply.
-  `apply_warn` appends to `APPLY_WARNINGS`, which the caller prints after the per-app ticks.
+  `apply_warn` appends to `APPLY_WARNINGS`. `apply_theme_to_apps` runs in a subshell, so it hands
+  its warnings back as `WARNING:` rows, and `apply_theme` prints them all after the last tick.
+- **An apply sets the wallpaper last, after the reloads.** Rendering one can take as long as
+  everything else in the apply, so a step before `reload_apps` keeps every open app in the old
+  theme for that long. `THEME_APPLY_STEPS` holds the apps only.
 - **The one failure with no output is Neovim.** A plugin theme names a colorscheme this tool does
   not ship, so a machine without the plugin gets a terminal that changes color and an editor that
   does not, while every tick says the apply worked. `check_neovim_colorscheme` looks for the

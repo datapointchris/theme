@@ -64,8 +64,9 @@ THEME_APP_ARTIFACTS=(
   "neovim:Neovim(generated)"
 )
 
-# name:platforms rows, one per step of `theme apply`, in the order they run.
-# platforms is "all" or a comma list of detect_platform values. The name is what
+# name:platforms rows, one per app that `theme apply` themes, in the order they
+# run. The wallpaper is no row here, because apply_theme sets it after the
+# reloads. platforms is "all" or a comma list of detect_platform values. The name is what
 # APPLIED and SKIPPED report and what reload_apps matches, and the step calls
 # apply_<name>, a hyphen spelled as an underscore. apply_theme_to_apps names
 # the steps that differ from that. delta follows bat, whose theme cache it reads.
@@ -73,7 +74,6 @@ THEME_APPLY_STEPS=(
   "ghostty:macos,arch"
   "kitty:macos,arch"
   "borders:macos"
-  "background:macos,arch,wsl"
   "tmux:all"
   "btop:all"
   "abtop:all"
@@ -390,6 +390,15 @@ APPLY_WARNINGS=()
 
 apply_warn() {
   APPLY_WARNINGS+=("$1")
+}
+
+_print_apply_warnings() {
+  [[ ${#APPLY_WARNINGS[@]} -gt 0 ]] || return 0
+  {
+    echo ""
+    echo "  ⚠  APPLIED WITH WARNINGS"
+    printf '     %s\n' "${APPLY_WARNINGS[@]}"
+  } >&2
 }
 
 # Whether there is a controlling terminal to write progress to.
@@ -2064,8 +2073,9 @@ _print_app_status() {
   fi
 }
 
-# The steps below run inside apply_theme_to_apps and record their outcome in
-# its applied and skipped arrays, which bash's dynamic scope makes theirs.
+# _apply_step and _apply_vivaldi_step run inside apply_theme_to_apps and record
+# their outcome in its applied and skipped arrays, which bash's dynamic scope
+# makes theirs.
 
 # Usage: _apply_step <theme> <name> <apply function>
 _apply_step() {
@@ -2079,9 +2089,14 @@ _apply_step() {
   fi
 }
 
-# Sets apply_theme_to_apps' background_id to the background it installed.
+# Sets the wallpaper on the platforms that have one to set. Leaves its id in
+# apply_theme's background_id, through the same dynamic scope.
 _apply_background_step() {
   local theme="$1"
+  local platform
+  platform=$(detect_platform)
+  [[ "$platform" == "macos" || "$platform" == "arch" || "$platform" == "wsl" ]] || return 0
+
   if background_is_off; then
     echo "  - background (skipped: background mode is none)" >&2
     return 0
@@ -2091,11 +2106,9 @@ _apply_background_step() {
   local background_style background_error reason
   background_error=$(mktemp)
   if background_style=$(apply_background "$theme" 2>"$background_error"); then
-    applied+=("background")
     _print_app_status "background ($background_style)" "true"
     background_id=$(get_current_background)
   else
-    skipped+=("background")
     _print_app_status "background" "false"
     reason=$(paste -sd ' ' "$background_error")
     apply_warn "Background not changed: ${reason:-no reason given}"
@@ -2120,7 +2133,9 @@ _apply_vivaldi_step() {
 }
 
 # Apply theme to all available apps on current platform, one THEME_APPLY_STEPS
-# row at a time.
+# row at a time. Prints an APPLIED: row, a SKIPPED: row, and a WARNING: row per
+# warning. apply_theme reads them from a command substitution, a subshell whose
+# APPLY_WARNINGS it never sees.
 apply_theme_to_apps() {
   local theme="$1"
   local platform
@@ -2128,7 +2143,6 @@ apply_theme_to_apps() {
 
   local applied=()
   local skipped=()
-  local background_id=""
 
   APPLY_WARNINGS=()
 
@@ -2146,7 +2160,6 @@ apply_theme_to_apps() {
     platforms=",${step#*:},"
     [[ "$platforms" == ",all," || "$platforms" == *",$platform,"* ]] || continue
     case "$name" in
-      background) _apply_background_step "$theme" ;;
       vivaldi) _apply_vivaldi_step "$theme" ;;
       # One userChrome.css covers every Firefox-based browser.
       browsers) _apply_step "$theme" browsers apply_firefox_based ;;
@@ -2159,22 +2172,12 @@ apply_theme_to_apps() {
   # Record current theme
   set_current_theme "$theme"
 
-  # After the per-app ticks, so the last thing on screen is the thing that needs
-  # doing rather than a wall of successes it would scroll past.
-  if [[ ${#APPLY_WARNINGS[@]} -gt 0 ]]; then
-    echo "" >&2
-    echo "  ⚠  APPLIED WITH WARNINGS" >&2
-    local warning
-    for warning in "${APPLY_WARNINGS[@]}"; do
-      echo "     $warning" >&2
-    done
-    echo "" >&2
-  fi
-
   # Return results
   echo "APPLIED:${applied[*]:-none}"
   echo "SKIPPED:${skipped[*]:-none}"
-  echo "BACKGROUND:${background_id:-none}"
+  if [[ ${#APPLY_WARNINGS[@]} -gt 0 ]]; then
+    printf 'WARNING:%s\n' "${APPLY_WARNINGS[@]}"
+  fi
 }
 
 #==============================================================================
@@ -2464,24 +2467,34 @@ apply_theme() {
   echo ""
 
   # Apply to all apps
-  local result
+  local result row applied_apps=""
   result=$(apply_theme_to_apps "$canonical")
 
-  local applied
-  applied=$(echo "$result" | grep "^APPLIED:" | cut -d: -f2)
-  local background_id
-  background_id=$(echo "$result" | grep "^BACKGROUND:" | cut -d: -f2-)
+  APPLY_WARNINGS=()
+  while IFS= read -r row; do
+    case "$row" in
+      APPLIED:*) applied_apps="${row#APPLIED:}" ;;
+      WARNING:*) apply_warn "${row#WARNING:}" ;;
+    esac
+  done <<<"$result"
 
   # Reload applicable apps
-  reload_apps "$applied"
+  reload_apps "$applied_apps"
 
   # Log the theme action
   log_action "apply" "$canonical" "" "$trigger"
 
-  # Log the background action if one was applied
-  if [[ -n "$background_id" ]] && [[ "$background_id" != "none" ]]; then
+  # After the reloads, because rendering a wallpaper can take as long as the rest
+  # of the apply, and every open app would wear the old theme until it finished.
+  local background_id=""
+  _apply_background_step "$canonical"
+  if [[ -n "$background_id" ]]; then
     log_background_action "apply" "$background_id" "$canonical"
   fi
+
+  # After every tick, so the last thing on screen is the thing that needs doing
+  # rather than a wall of successes it would scroll past.
+  _print_apply_warnings
 
   # A scheduled run pushes in the foreground itself, because its unit ends a backgrounded push.
   [[ "$trigger" == "schedule" ]] || sync_after_action
