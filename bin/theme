@@ -225,7 +225,7 @@ Commands
 --------
   current              Show current background
   rotate               Rotate to new background (keep theme)
-  list                 List all available backgrounds
+  list [--generated|--recolor]  List available backgrounds, of one kind or of both
   like [note]          Like current background (for this theme)
   dislike [note]       Dislike current background (for this theme)
   reject <reason>      Reject background for this theme
@@ -1491,6 +1491,55 @@ clear_background_cache() {
 # MAIN
 #==============================================================================
 
+# Refuses any argument that the command would run without reading, so a mistyped
+# option or an unquoted name never passes unnoticed. A command reads none unless
+# it is listed here. An unknown command is left to the dispatch below.
+refuse_unread_arguments() {
+  local screen="" command="${1:-}" reads=0
+  shift || return 0
+  case "$command" in
+    background | opacity | schedule | sync)
+      [[ $# -gt 0 ]] || return 0
+      screen="$command" command="$1"
+      shift
+      ;;
+  esac
+  case "$screen $command" in
+    "background mode" | "background source")
+      [[ $# -gt 0 ]] || return 0
+      screen="$screen $command" command="$1"
+      shift
+      ;;
+  esac
+
+  case "${screen:+$screen }$command" in
+    # Free text, or a parser of its own that refuses what it does not know.
+    like | dislike | note | reject | list | current) return 0 ;;
+    "background like" | "background dislike" | "background reject") return 0 ;;
+    "background mode set") return 0 ;;
+    apply | info | unreject | "opacity set") reads=1 ;;
+    "background mode add" | "background mode remove") reads=1 ;;
+    "background source add" | "background source remove") reads=1 ;;
+    "background list") [[ "${1:-}" == --generated || "${1:-}" == --recolor ]] && reads=1 ;;
+    "background rank") [[ "${1:-}" == --global ]] && reads=1 ;;
+  esac
+  [[ $# -gt $reads ]] || return 0
+  shift "$reads"
+
+  local signature
+  case "$command" in
+    help | --version | -v) signature="$command" ;;
+    *) signature=$(command_row "$screen" "$command" | cut -f1) ;;
+  esac
+  [[ -n "$signature" ]] || return 0
+
+  {
+    echo "Error: theme ${screen:+$screen }$command: unexpected argument: $1"
+    echo "Usage: theme ${screen:+$screen }$signature"
+  } >&2
+  exit 2
+}
+
 main() {
   # --no-input is accepted anywhere on the line, so a script can add it to any
   # command without knowing which ones open a picker.
@@ -1532,6 +1581,8 @@ main() {
     show_help "${command_words[@]+"${command_words[@]}"}"
     exit 0
   fi
+
+  refuse_unread_arguments "$@"
 
   case "${1:-}" in
     change)

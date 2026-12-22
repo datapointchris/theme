@@ -180,6 +180,23 @@ stub_command() {
   chmod +x "$BATS_TEST_TMPDIR/stubs/$name"
 }
 
+# Shadows what an acting command would reach outside the sandbox: the timer's
+# service manager, the gist and the running desktop.
+#
+# Usage: stub_commands_that_leave_the_sandbox
+stub_commands_that_leave_the_sandbox() {
+  local program
+  for program in systemctl launchctl gh tmux pkill; do
+    stub_command "$program" 1
+  done
+}
+
+# Every file under the sandboxed home with its checksum, so a test can assert
+# that a command changed nothing.
+home_contents() {
+  find "$HOME" -type f -exec cksum {} +
+}
+
 # Shadows a command with one printing fixed output, so a function reading the
 # machine's identity can be tested against a value instead of against whichever
 # machine the suite happens to run on.

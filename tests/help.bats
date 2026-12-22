@@ -37,11 +37,6 @@ help_screen_verbs() {
     | awk '/^  [a-z]/ { print $1 }'
 }
 
-# Every file under the sandboxed home, with its contents summed.
-home_contents() {
-  find "$HOME" -type f -exec cksum {} +
-}
-
 @test "the help screen lists every verb the tables carry" {
   run help_screen_verbs
   assert_success
@@ -52,11 +47,7 @@ home_contents() {
 }
 
 @test "every command in the tree answers --help and -h anywhere on the line without acting" {
-  # Stubbed so a command that acts reaches no live timer, gist or desktop.
-  local program
-  for program in systemctl launchctl gh tmux pkill; do
-    stub_command "$program" 1
-  done
+  stub_commands_that_leave_the_sandbox
 
   local before path kind
   local -a words
