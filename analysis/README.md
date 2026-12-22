@@ -52,12 +52,22 @@ looking here for *why* a rule is the way it is, or for the data behind it.
 
 ## Running the scripts
 
-They declare their own dependencies inline (PEP 723), so no virtualenv is
-needed:
+None of them needs a virtualenv. In `experiments/`, a script that needs a
+package declares it inline (PEP 723), and uv installs it for that run:
 
 ```bash
 uv run --no-project analysis/experiments/perceptual_analysis.py
 ```
+
+The scripts in `extended-palette/` import PyYAML and do not declare it, so name
+it on the command line. Run them from the repo root, because they read `themes/`
+relative to the working directory:
+
+```bash
+uv run --no-project --with pyyaml analysis/extended-palette/analyze_extended_palettes.py
+```
+
+The scripts in `yazi/` use only the standard library.
 
 Reports and data files the scripts write are not committed — the markdown here
 is the distilled version. Re-run a script to regenerate its report.
