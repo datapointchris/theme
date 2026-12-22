@@ -1234,12 +1234,21 @@ PREVIEW_EOF
   fi
 }
 
+# Whether stdout takes color: never under NO_COLOR, always under FORCE_COLOR, and
+# otherwise only on a terminal that can draw it. Ask before a pipe or a command
+# substitution, because inside one stdout is never the terminal.
+color_enabled() {
+  [[ -n "${NO_COLOR:-}" ]] && return 1
+  [[ -n "${FORCE_COLOR:-}" ]] && return 0
+  [[ "${TERM:-}" == "dumb" ]] && return 1
+  [[ -t 1 ]]
+}
+
 # Draw a proportional bar of a given width. Args: value, max, width, color.
 # A positive value always shows at least one filled cell; negative/zero values
-# (possible for like-scores) render empty.
+# (possible for like-scores) render empty. Reads show_rankings' c_reset.
 _rank_bar() {
   local value="$1" max="$2" width="$3" color="$4"
-  local c_reset='\033[0m'
 
   local filled=0
   if [[ "$value" -gt 0 ]] && [[ "$max" -gt 0 ]]; then
@@ -1258,14 +1267,10 @@ _rank_bar() {
 # Render one ranking section (a labeled, sorted bar chart). Reads the pre-resolved
 # ".display" name off each row so it never re-shells yq per theme.
 # Args: $1 title, $2 rankings JSON array, $3 mode (likes|hours), $4 name width.
+# Reads show_rankings' c_* colors.
 _render_rank_section() {
   local title="$1" rankings="$2" mode="$3" name_width="$4"
 
-  local c_reset='\033[0m'
-  local c_green='\033[0;32m'
-  local c_red='\033[0;31m'
-  local c_white='\033[0;37m'
-  local c_blue='\033[0;34m'
   local bar_width=10
 
   # BY LIKES ranks on score (recency breaks ties); BY HOURS USED on usage seconds.
@@ -1314,6 +1319,7 @@ _render_rank_section() {
 
 # Finished scheduled turns per available theme, most often kept first.
 # Args: $1 rankings JSON array carrying .display, $2 name width.
+# Reads show_rankings' c_* colors.
 _render_turns_section() {
   local rankings="$1" name_width="$2"
   local rows
@@ -1326,8 +1332,6 @@ _render_turns_section() {
     | @tsv')
   [[ -z "$rows" ]] && return 0
 
-  local c_reset='\033[0m'
-  local c_blue='\033[0;34m'
   echo ""
   echo -e "${c_blue}SCHEDULED TURNS${c_reset}"
 
@@ -1371,8 +1375,16 @@ show_rankings() {
       '
   )
 
-  local c_reset='\033[0m'
-  local c_gold='\033[0;33m'
+  # Chosen once here. The render functions called below read these names.
+  local c_reset="" c_gold="" c_blue="" c_green="" c_red="" c_white=""
+  if color_enabled; then
+    c_reset='\033[0m'
+    c_gold='\033[0;33m'
+    c_blue='\033[0;34m'
+    c_green='\033[0;32m'
+    c_red='\033[0;31m'
+    c_white='\033[0;37m'
+  fi
 
   # Shared name width (capped at 40) so both sections align.
   local name_width
