@@ -47,7 +47,7 @@ pill_text() {
       start="$other"
     fi
   done
-  legible "$start" "$PILL" 4.5
+  legible "$start" "$PILL"
 }
 
 PILL_FG="$(pill_text "$SPECIAL_FG")"

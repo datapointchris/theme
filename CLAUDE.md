@@ -218,7 +218,9 @@ id with hyphens replaced by underscores.
 - **A color pair upstream never tuned is solved, not blended by a fixed fraction.** A fixed
   fraction lands at a different perceived strength on every palette. `band` and `legible` in
   `lib/contrast.sh` search for the blend that hits a target contrast ratio against that theme's
-  own surface. delta solves its change bands with them. waybar holds its pill near `bg` and
+  own surface. That file also holds the target ratios. delta and the Neovim colorscheme solve
+  their change bands with it, `neovim.py` by running it through bash, so the pager and the
+  editor agree. waybar holds its pill near `bg` and
   solves every text color drawn on it to 4.5:1, because some palettes put `base02` near
   mid-grey, where no saturated red reaches that. Both blend in gamma sRGB, which loses chroma
   toward white.

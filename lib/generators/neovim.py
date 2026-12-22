@@ -12,6 +12,7 @@ file, so its second argument is the output *directory*. The argument order is
 the same as the rest of them, which is what lets generate-all.sh drive it.
 """
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -109,98 +110,20 @@ def resolve_color(base16: dict, extended: dict, extended_key: str, base16_fallba
     return extended.get(extended_key) or base16.get(base16_fallback) or "#000000"
 
 
-# A diff band is solved to a contrast ratio against the theme's own background,
-# never blended by a fixed fraction — a fraction lands somewhere different on
-# every palette, from invisible to opaque. delta.sh solves the same way and to
-# these same two targets, so the git pager and the editor agree on how strong a
-# diff band is on any given theme.
-DIFF_LINE_CONTRAST = 1.45
-DIFF_EMPHASIS_CONTRAST = 2.2
+def solved_color(solver: str, *colors: str) -> str:
+    """The color one of lib/contrast.sh's functions solves from the colors given.
 
-
-def _channels(colour: str) -> tuple[int, int, int]:
-    h = colour.lstrip("#")
-    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
-
-
-def _linear(value: float) -> float:
-    c = value / 255
-    return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
-
-
-def _luminance(rgb) -> float:
-    return 0.2126 * _linear(rgb[0]) + 0.7152 * _linear(rgb[1]) + 0.0722 * _linear(rgb[2])
-
-
-def _contrast(a: float, b: float) -> float:
-    return (a + 0.05) / (b + 0.05) if a > b else (b + 0.05) / (a + 0.05)
-
-
-def band(accent: str, background: str, target: float) -> str:
-    """Blend accent toward background until the result clears `target` contrast.
-
-    Capped at 0.65 so an accent already close to the background cannot resolve to
-    an opaque slab.
+    The shell generators source the same file, so the git pager and the editor
+    agree on how strong a diff band is on any given theme.
     """
-    a, b = _channels(accent), _channels(background)
-    base = _luminance(b)
-
-    def mixed(fraction: float):
-        return tuple(a[i] * fraction + b[i] * (1 - fraction) for i in range(3))
-
-    chosen = 0.65
-    fraction = 0.02
-    while fraction <= 0.65:
-        if _contrast(_luminance(mixed(fraction)), base) >= target:
-            chosen = fraction
-            break
-        fraction += 0.01
-
-    r, g, blue = mixed(chosen)
-    return f"#{int(r + 0.5):02x}{int(g + 0.5):02x}{int(blue + 0.5):02x}"
-
-
-# A background divides the contrast of every foreground drawn on it by its own
-# contrast with the page. A comment at 2:1 on the page reads at 1:1 on a 2.2:1
-# band, and the page's text on a bright search fill is lighter than the fill.
-# So a group whose background is a solved band or a bright accent carries a
-# solved foreground of its own, at the contrast body text needs.
-TEXT_CONTRAST = 4.5
-
-
-def _extreme(surface_luminance: float) -> int:
-    """White or black, whichever contrasts more with a surface of this luminance.
-
-    The two contrasts multiply to 21, so the larger is never below 4.58:1 and
-    pushing toward it can always reach TEXT_CONTRAST. The extreme on the text's
-    own side of a mid-luminance surface can top out below it.
-    """
-    return 255 if _contrast(1.0, surface_luminance) >= _contrast(0.0, surface_luminance) else 0
-
-
-def legible(text: str, surface: str, target: float) -> str:
-    """Push `text` toward the surface's stronger extreme until it clears `target`.
-
-    Each candidate is rounded before it is measured, so the check is on the
-    color emitted.
-    """
-    t = _channels(text)
-    base = _luminance(_channels(surface))
-    toward = _extreme(base)
-    fraction = 0.0
-    while fraction < 1:
-        c = tuple(int(toward * fraction + t[i] * (1 - fraction) + 0.5) for i in range(3))
-        if _contrast(_luminance(c), base) >= target:
-            return f"#{c[0]:02x}{c[1]:02x}{c[2]:02x}"
-        fraction += 0.02
-    return f"#{toward:02x}{toward:02x}{toward:02x}"
-
-
-def text_on(surface: str, text: str, background: str) -> str:
-    """The theme's text or background color, whichever lies toward the surface's stronger extreme, solved."""
-    lighter, darker = sorted((text, background), key=lambda c: _luminance(_channels(c)), reverse=True)
-    start = lighter if _extreme(_luminance(_channels(surface))) == 255 else darker
-    return legible(start, surface, TEXT_CONTRAST)
+    library = Path(__file__).resolve().parent.parent / "contrast.sh"
+    result = subprocess.run(
+        ["bash", "-c", 'source "$1" && "${@:2}"', "bash", str(library), solver, *colors],
+        stdout=subprocess.PIPE,
+        text=True,
+        check=True,
+    )
+    return result.stdout.strip()
 
 
 def generate_palette_lua(theme: dict) -> str:
@@ -216,7 +139,7 @@ def generate_palette_lua(theme: dict) -> str:
     vcs_removed = resolve_color(base16, extended, "git_delete", "base08")
     text = base16.get("base05", "#ffffff")
     search = base16.get("base0A", "#000000")
-    diff_text = band(vcs_changed, background, DIFF_EMPHASIS_CONTRAST)
+    diff_text = solved_color("diff_emphasis_band", vcs_changed, background)
 
     lines = [
         "-- Auto-generated palette from theme.yml",
@@ -268,8 +191,8 @@ def generate_palette_lua(theme: dict) -> str:
         f'    bg_gutter = M.palette.base00,',
         f'    bg_visual = M.palette.base02,',
         f'    bg_search = M.palette.base0A,',
-        f'    fg_search = "{text_on(search, text, background)}",',
-        f'    fg_substitute = "{text_on(vcs_removed, text, background)}",',
+        f'    fg_search = "{solved_color("text_on", search, text, background)}",',
+        f'    fg_substitute = "{solved_color("text_on", vcs_removed, text, background)}",',
         f'    fg = M.palette.{UI_SLOTS["fg"]},',
         f'    fg_dim = M.palette.{UI_SLOTS["fg_dim"]},',
         f'    fg_reverse = M.palette.{UI_SLOTS["fg_reverse"]},',
@@ -308,11 +231,11 @@ def generate_palette_lua(theme: dict) -> str:
         # only DiffText carries a foreground: the line bands leave syntax colors
         # readable, the emphasis band does not.
         "  diff = {",
-        f'    add = "{band(vcs_added, background, DIFF_LINE_CONTRAST)}",',
-        f'    change = "{band(vcs_changed, background, DIFF_LINE_CONTRAST)}",',
-        f'    delete = "{band(vcs_removed, background, DIFF_LINE_CONTRAST)}",',
+        f'    add = "{solved_color("diff_line_band", vcs_added, background)}",',
+        f'    change = "{solved_color("diff_line_band", vcs_changed, background)}",',
+        f'    delete = "{solved_color("diff_line_band", vcs_removed, background)}",',
         f'    text = "{diff_text}",',
-        f'    text_fg = "{legible(text, diff_text, TEXT_CONTRAST)}",',
+        f'    text_fg = "{solved_color("legible", text, diff_text)}",',
         "  },",
         "}",
         "",

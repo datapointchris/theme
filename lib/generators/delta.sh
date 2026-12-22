@@ -28,11 +28,8 @@ output_file="${2:-}"
 
 eval "$(load_colors "$input_file")"
 
-# A band divides the contrast of every foreground drawn on it by its own
-# contrast with the background, so a comment at 2:1 on the page reads at 1:1 on
-# a 2.2:1 emphasis band. The emphasis styles therefore carry a foreground of
-# their own, the theme's text made legible on the band. The line styles keep
-# `syntax`.
+# The emphasis styles carry a foreground of their own, the theme's text made
+# legible on the band. The line styles keep `syntax`.
 
 BG="${SPECIAL_BG:-$BASE00}"
 # The foreground bat draws unstyled text in, which is what delta renders through.
@@ -40,12 +37,12 @@ TEXT="${SPECIAL_FG}"
 RED="${EXTENDED_DIAGNOSTIC_ERROR:-$BASE08}"
 GREEN="${EXTENDED_DIAGNOSTIC_OK:-$BASE0B}"
 
-MINUS_BG="$(band "$RED" "$BG" 1.45)"
-PLUS_BG="$(band "$GREEN" "$BG" 1.45)"
-MINUS_EMPH_BG="$(band "$RED" "$BG" 2.2)"
-PLUS_EMPH_BG="$(band "$GREEN" "$BG" 2.2)"
-MINUS_EMPH_FG="$(legible "$TEXT" "$MINUS_EMPH_BG" 4.5)"
-PLUS_EMPH_FG="$(legible "$TEXT" "$PLUS_EMPH_BG" 4.5)"
+MINUS_BG="$(diff_line_band "$RED" "$BG")"
+PLUS_BG="$(diff_line_band "$GREEN" "$BG")"
+MINUS_EMPH_BG="$(diff_emphasis_band "$RED" "$BG")"
+PLUS_EMPH_BG="$(diff_emphasis_band "$GREEN" "$BG")"
+MINUS_EMPH_FG="$(legible "$TEXT" "$MINUS_EMPH_BG")"
+PLUS_EMPH_FG="$(legible "$TEXT" "$PLUS_EMPH_BG")"
 
 generate() {
   cat <<EOF
