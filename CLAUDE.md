@@ -256,7 +256,7 @@ id with hyphens replaced by underscores.
   `compute_theme_weights` scores each candidate from days since its last apply, and
   `weighted_random_choice` samples that distribution. Apply count is the wrong axis: narrowing the
   draw to the least-applied set makes a newly added theme the only thing `random` can return
-  until it catches up. `list_themes_not_rejected` is what the draw reads.
+  until it catches up. `list_themes` is what the draw reads.
 
 ## What the third-party programs can reach, and why each is accepted
 

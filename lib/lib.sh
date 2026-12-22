@@ -10,8 +10,11 @@ THEME_APP_DIR="$(cd "$THEME_LIB_DIR/.." && pwd)"
 # comparison below compares against its label, and a second definition that
 # spelled a platform differently would decide the label by source order. On Arch
 # a mismatch silently skips Hyprland, Waybar, ghostty, kitty and the wallpaper.
-# storage.sh also owns THEME_STATE_DIR and the history paths.
+# storage.sh also owns THEME_STATE_DIR and the history paths, which sync.sh and
+# schedule.sh read as they load. apply_theme calls into both of those.
 source "$THEME_LIB_DIR/storage.sh"
+source "$THEME_LIB_DIR/sync.sh"
+source "$THEME_LIB_DIR/schedule.sh"
 source "$THEME_LIB_DIR/vivaldi-preferences.sh"
 source "$THEME_LIB_DIR/generated-file-markers.sh"
 
@@ -193,14 +196,12 @@ theme_name_to_canonical() {
 # THEME LISTING
 #==============================================================================
 
+# Every theme that is not rejected: what the listings, the pickers and the random
+# draw offer. `theme reject` promises a theme is out of rotation, and rejection
+# lives in the history rather than on disk, so get_theme_names still names every
+# rejected theme. Applying by name resolves against that full set, so a rejected
+# theme can still be applied.
 list_themes() {
-  get_theme_names
-}
-
-# The set `theme random` draws from. `theme reject` promises a theme is out of
-# rotation, and rejection lives in the history rather than on disk, so a listing
-# taken from the themes directory alone still offers every rejected theme.
-list_themes_not_rejected() {
   local rejected
   rejected=$(get_rejected_theme_ids)
 
@@ -259,11 +260,11 @@ list_themes_with_status() {
     else
       echo "  $display_info"
     fi
-  done < <(get_theme_names)
+  done < <(list_themes)
 }
 
 count_themes() {
-  get_theme_names | wc -l | xargs
+  list_themes | wc -l | xargs
 }
 
 #==============================================================================
@@ -2395,6 +2396,123 @@ reload_apps() {
       "reload_${app//-/_}" || true
     fi
   done
+}
+
+# Usage: apply_theme <theme> [trigger]
+# trigger is "manual" unless the schedule is applying, which sets "schedule".
+apply_theme() {
+  local theme_input="$1"
+  local trigger="${2:-manual}"
+
+  if [[ -z "$theme_input" ]]; then
+    {
+      echo "Error: Theme name required"
+      echo "Usage: theme apply <theme-name>"
+      echo ""
+      echo "Available themes ($(count_themes)):"
+      list_themes
+      echo ""
+      echo "Pick one with a preview: theme change"
+    } >&2
+    exit 2
+  fi
+
+  local canonical
+  canonical=$(theme_name_to_canonical "$theme_input")
+
+  # Check if theme exists in library
+  local lib_path
+  lib_path=$(get_library_path "$canonical")
+
+  if [[ -z "$lib_path" ]]; then
+    {
+      echo "Error: Theme not found: $theme_input"
+      echo ""
+      echo "Available themes:"
+      list_themes_with_status
+      echo ""
+      echo "Apply one by its id: theme apply <theme-id>"
+    } >&2
+    exit 1
+  fi
+
+  local display_info
+  display_info=$(get_theme_display_info "$canonical")
+
+  echo "Applying theme: $display_info"
+  echo ""
+
+  # Apply to all apps
+  local result
+  result=$(apply_theme_to_apps "$canonical")
+
+  local applied
+  applied=$(echo "$result" | grep "^APPLIED:" | cut -d: -f2)
+  local background_id
+  background_id=$(echo "$result" | grep "^BACKGROUND:" | cut -d: -f2-)
+
+  # Reload applicable apps
+  reload_apps "$applied"
+
+  # Log the theme action
+  log_action "apply" "$canonical" "" "$trigger"
+
+  # Log the background action if one was applied
+  if [[ -n "$background_id" ]] && [[ "$background_id" != "none" ]]; then
+    log_background_action "apply" "$background_id" "$canonical"
+  fi
+
+  # A scheduled run pushes in the foreground itself, because its unit ends a backgrounded push.
+  [[ "$trigger" == "schedule" ]] || sync_after_action
+
+  echo ""
+  echo "Theme applied."
+  if schedule_is_on; then
+    schedule_next_change_line
+  fi
+}
+
+# Usage: apply_random [trigger]
+apply_random() {
+  local trigger="${1:-manual}"
+  local candidates
+  mapfile -t candidates < <(list_themes)
+
+  if [[ ${#candidates[@]} -eq 0 ]]; then
+    echo "Error: No themes found that are not rejected" >&2
+    echo "See what is rejected with: theme list --status rejected, and restore one with: theme unreject" >&2
+    exit 1
+  fi
+
+  # Dropping the current theme only when something else can be picked, so a
+  # single-theme install still applies rather than erroring.
+  local current
+  current=$(get_current_theme 2>/dev/null || echo "")
+  if [[ -n "$current" ]] && [[ ${#candidates[@]} -gt 1 ]]; then
+    local remaining=()
+    local theme
+    for theme in "${candidates[@]}"; do
+      [[ "$theme" == "$current" ]] && continue
+      remaining+=("$theme")
+    done
+    candidates=("${remaining[@]}")
+  fi
+
+  local random_theme
+  random_theme=$(printf '%s\n' "${candidates[@]}" | compute_theme_weights | weighted_random_choice)
+
+  if [[ -z "$random_theme" ]]; then
+    echo "Error: Could not select a theme" >&2
+    echo "Apply one directly: theme apply <theme-id>, with ids from theme list" >&2
+    exit 1
+  fi
+
+  local display_info
+  display_info=$(get_theme_display_info "$random_theme")
+  echo "🎲 Randomly selected: $display_info"
+  echo "   (${#candidates[@]} themes, weighted toward the least recently used)"
+  echo ""
+  apply_theme "$random_theme" "$trigger"
 }
 
 # Render the "About" block (theme.yml metadata) — the theme's identity. Shown

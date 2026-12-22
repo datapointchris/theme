@@ -27,29 +27,25 @@ at_days_offset() {
     || date -u -v "${1}d" +%Y-%m-%dT%H:%M:%SZ
 }
 
-@test "list_themes_not_rejected drops a rejected theme" {
+@test "list_themes drops a rejected theme and keeps a restored one" {
   make_fixture_theme keeper >/dev/null
   make_fixture_theme dropped >/dev/null
-  add_history_record "2025-01-01T00:00:00Z" dropped reject "too bright"
-
-  run list_themes_not_rejected
-  assert_output "keeper"
-}
-
-@test "list_themes_not_rejected restores a theme whose last action is unreject" {
   make_fixture_theme restored >/dev/null
+  add_history_record "2025-01-01T00:00:00Z" dropped reject "too bright"
   add_history_record "2025-01-01T00:00:00Z" restored reject "too bright"
   add_history_record "2025-02-01T00:00:00Z" restored unreject
 
-  run list_themes_not_rejected
-  assert_output "restored"
+  run list_themes
+  assert_output $'keeper\nrestored'
+  run count_themes
+  assert_output "2"
 }
 
-@test "list_themes_not_rejected lists everything when nothing is rejected" {
+@test "list_themes lists everything when nothing is rejected" {
   make_fixture_theme one >/dev/null
   make_fixture_theme two >/dev/null
 
-  run list_themes_not_rejected
+  run list_themes
   assert_line "one"
   assert_line "two"
 }

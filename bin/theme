@@ -35,34 +35,6 @@ get_version() {
   git -C "$THEME_APP_DIR" describe --tags --always 2>/dev/null || echo "dev"
 }
 
-# Every verb reads the rejection-filtered listing, so the CLI shadows the
-# library's plain one. Resolving a theme by name goes through get_theme_by_name,
-# which scans the directory — so `theme apply <rejected>` still works.
-list_themes() {
-  list_themes_not_rejected
-}
-
-# Override list_themes_with_status to filter out rejected themes and show display names
-list_themes_with_status() {
-  local current
-  current=$(get_current_theme 2>/dev/null || echo "")
-
-  list_themes | while IFS= read -r theme; do
-    local display_info
-    display_info=$(get_theme_display_info "$theme")
-    if [[ "$theme" == "$current" ]]; then
-      echo "● $display_info (current)"
-    else
-      echo "  $display_info"
-    fi
-  done
-}
-
-# Override count_themes to use filtered list
-count_themes() {
-  list_themes | wc -l | xargs
-}
-
 #==============================================================================
 # HELP
 #==============================================================================
@@ -766,7 +738,7 @@ show_list() {
   local ids=()
   case "$status" in
     available)
-      mapfile -t ids < <(list_themes_not_rejected)
+      mapfile -t ids < <(list_themes)
       ;;
     rejected)
       if [[ ${#rejected_ids[@]} -gt 0 ]]; then
@@ -948,123 +920,6 @@ show_browsers() {
   else
     echo "No theme currently applied. Run: theme apply <theme-name>"
   fi
-}
-
-# Usage: apply_theme <theme> [trigger]
-# trigger is "manual" unless the schedule is applying, which sets "schedule".
-apply_theme() {
-  local theme_input="$1"
-  local trigger="${2:-manual}"
-
-  if [[ -z "$theme_input" ]]; then
-    {
-      echo "Error: Theme name required"
-      echo "Usage: theme apply <theme-name>"
-      echo ""
-      echo "Available themes ($(count_themes)):"
-      list_themes
-      echo ""
-      echo "Pick one with a preview: theme change"
-    } >&2
-    exit 2
-  fi
-
-  local canonical
-  canonical=$(theme_name_to_canonical "$theme_input")
-
-  # Check if theme exists in library
-  local lib_path
-  lib_path=$(get_library_path "$canonical")
-
-  if [[ -z "$lib_path" ]]; then
-    {
-      echo "Error: Theme not found: $theme_input"
-      echo ""
-      echo "Available themes:"
-      list_themes_with_status
-      echo ""
-      echo "Apply one by its id: theme apply <theme-id>"
-    } >&2
-    exit 1
-  fi
-
-  local display_info
-  display_info=$(get_theme_display_info "$canonical")
-
-  echo "Applying theme: $display_info"
-  echo ""
-
-  # Apply to all apps
-  local result
-  result=$(apply_theme_to_apps "$canonical")
-
-  local applied
-  applied=$(echo "$result" | grep "^APPLIED:" | cut -d: -f2)
-  local background_id
-  background_id=$(echo "$result" | grep "^BACKGROUND:" | cut -d: -f2-)
-
-  # Reload applicable apps
-  reload_apps "$applied"
-
-  # Log the theme action
-  log_action "apply" "$canonical" "" "$trigger"
-
-  # Log the background action if one was applied
-  if [[ -n "$background_id" ]] && [[ "$background_id" != "none" ]]; then
-    log_background_action "apply" "$background_id" "$canonical"
-  fi
-
-  # A scheduled run pushes in the foreground itself, because its unit ends a backgrounded push.
-  [[ "$trigger" == "schedule" ]] || sync_after_action
-
-  echo ""
-  echo "Theme applied."
-  if schedule_is_on; then
-    schedule_next_change_line
-  fi
-}
-
-# Usage: apply_random [trigger]
-apply_random() {
-  local trigger="${1:-manual}"
-  local candidates
-  mapfile -t candidates < <(list_themes_not_rejected)
-
-  if [[ ${#candidates[@]} -eq 0 ]]; then
-    echo "Error: No themes found that are not rejected" >&2
-    echo "See what is rejected with: theme list --status rejected, and restore one with: theme unreject" >&2
-    exit 1
-  fi
-
-  # Dropping the current theme only when something else can be picked, so a
-  # single-theme install still applies rather than erroring.
-  local current
-  current=$(get_current_theme 2>/dev/null || echo "")
-  if [[ -n "$current" ]] && [[ ${#candidates[@]} -gt 1 ]]; then
-    local remaining=()
-    local theme
-    for theme in "${candidates[@]}"; do
-      [[ "$theme" == "$current" ]] && continue
-      remaining+=("$theme")
-    done
-    candidates=("${remaining[@]}")
-  fi
-
-  local random_theme
-  random_theme=$(printf '%s\n' "${candidates[@]}" | compute_theme_weights | weighted_random_choice)
-
-  if [[ -z "$random_theme" ]]; then
-    echo "Error: Could not select a theme" >&2
-    echo "Apply one directly: theme apply <theme-id>, with ids from theme list" >&2
-    exit 1
-  fi
-
-  local display_info
-  display_info=$(get_theme_display_info "$random_theme")
-  echo "🎲 Randomly selected: $display_info"
-  echo "   (${#candidates[@]} themes, weighted toward the least recently used)"
-  echo ""
-  apply_theme "$random_theme" "$trigger"
 }
 
 # Set by --no-input, which main strips from the arguments before dispatch.

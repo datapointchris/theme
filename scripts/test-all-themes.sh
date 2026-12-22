@@ -12,7 +12,7 @@ THEME_APP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # Default timeout of 30 seconds per theme
 TIMEOUT_SECS="${1:-30}"
 
-# Source libs for list_themes
+# Source libs for get_theme_names
 source "$THEME_APP_DIR/lib/lib.sh"
 
 # Results tracking
@@ -24,8 +24,8 @@ echo "Testing all themes with ${TIMEOUT_SECS}s timeout..."
 echo "=================================================="
 echo ""
 
-# Get all themes
-mapfile -t THEMES < <(list_themes)
+# Get all themes, the rejected ones included
+mapfile -t THEMES < <(get_theme_names)
 TOTAL=${#THEMES[@]}
 
 for i in "${!THEMES[@]}"; do
