@@ -161,9 +161,10 @@ whole file map destroys every theme's customizations with no error. `write_file`
 re-adds one trailing newline so the templates agree with `end-of-file-fixer`; matching that
 byte-for-byte is what keeps a regeneration diff empty.
 
-**Only `palette.lua` is derived from `theme.yml`.** Every highlight file references
-`M.palette.*` symbolically and is identical across themes but for the module name, which is the
-id with hyphens replaced by underscores.
+**Only `palette.lua` takes its colors from `theme.yml`.** Its `M.theme` maps each semantic name to
+an `M.palette.*` color or a solved hex value. The files in `highlights/` that set groups read those
+names from `colors.theme` and are identical across themes. `highlights/init.lua` only loads them, so
+it carries the module name, which is the colorscheme's name with hyphens replaced by underscores.
 
 ## Key Insights
 
