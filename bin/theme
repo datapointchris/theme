@@ -1100,10 +1100,11 @@ _rank_bar() {
   [[ $filled -gt $width ]] && filled=$width
   local empty=$((width - filled))
 
-  local filled_part="" empty_part=""
-  [[ $filled -gt 0 ]] && filled_part=$(printf '█%.0s' $(seq 1 "$filled"))
-  [[ $empty -gt 0 ]] && empty_part=$(printf '░%.0s' $(seq 1 "$empty"))
-  printf '%b%s%b%s' "$color" "$filled_part" "$c_reset" "$empty_part"
+  # Each part is padded to its width with spaces, then every space is replaced.
+  local filled_part empty_part
+  printf -v filled_part '%*s' "$filled" ''
+  printf -v empty_part '%*s' "$empty" ''
+  printf '%b%s%b%s' "$color" "${filled_part// /█}" "$c_reset" "${empty_part// /░}"
 }
 
 # Render one ranking section (a labeled, sorted bar chart). Reads the pre-resolved
@@ -1115,27 +1116,27 @@ _render_rank_section() {
 
   local bar_width=10
 
+  # The fields of one row, joined on a separator that no display name holds.
+  local fields='.[] | [(.display // .theme), .score, (.usage_seconds // 0)]
+    | map(tostring) | join("\u001f")'
+
   # BY LIKES ranks on score (recency breaks ties); BY HOURS USED on usage seconds.
   local sorted max
   if [[ "$mode" == "likes" ]]; then
-    sorted=$(echo "$rankings" | jq -c 'sort_by(.score, .sort_key) | reverse | .[]')
+    sorted=$(echo "$rankings" | jq -r "sort_by(.score, .sort_key) | reverse | $fields")
     max=$(echo "$rankings" | jq '[.[].score] | max // 0')
   else
-    sorted=$(echo "$rankings" | jq -c 'sort_by(.usage_seconds) | reverse | .[]')
+    sorted=$(echo "$rankings" | jq -r "sort_by(.usage_seconds) | reverse | $fields")
     max=$(echo "$rankings" | jq '[.[].usage_seconds] | max // 0')
   fi
 
   echo ""
   echo -e "${c_blue}${title}${c_reset}"
 
-  local rank=0
-  while IFS= read -r line; do
-    [[ -z "$line" ]] && continue
+  local rank=0 display score usage_seconds
+  while IFS=$'\x1f' read -r display score usage_seconds; do
+    [[ -z "$display" ]] && continue
     rank=$((rank + 1))
-    local display score usage_seconds
-    display=$(echo "$line" | jq -r '.display // .theme')
-    score=$(echo "$line" | jq -r '.score')
-    usage_seconds=$(echo "$line" | jq -r '.usage_seconds // 0')
 
     if [[ ${#display} -gt $name_width ]]; then
       display="${display:0:$((name_width - 3))}..."
