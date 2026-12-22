@@ -164,7 +164,7 @@ theme opacity                 # Show opacity usage/help
 theme opacity current         # Show current opacity
 theme opacity set 90          # Set opacity to 90%
 theme opacity up              # Increase by 5%
-theme opacity down            # Decrease by 5%
+theme opacity down            # Decrease by 5%, no lower than 50%
 ```
 
 Restart the terminal to see opacity changes.

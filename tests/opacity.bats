@@ -122,18 +122,21 @@ setup() {
   assert_equal "$(get_ghostty_opacity)" "0.85"
 }
 
-@test "change_opacity clamps to the 0.5 to 1.0 band" {
+@test "change_opacity steps down no further than 0.5, and up no further than 1.0" {
   # A terminal below half opacity is unreadable over most wallpapers, so the step
-  # command refuses to go there even though set_opacity will.
-  set_opacity 55
-  run change_opacity -0.20
-  assert_output --partial "0.50"
-  assert_equal "$(get_ghostty_opacity)" "0.50"
-
-  set_opacity 98
-  run change_opacity 0.10
-  assert_output --partial "1.00"
-  assert_equal "$(get_ghostty_opacity)" "1.00"
+  # command refuses to go there even though set_opacity will. From a value below
+  # the floor, each step still moves the way it was asked to or not at all.
+  local from delta to
+  while read -r from delta to; do
+    set_opacity "$from"
+    change_opacity "$delta"
+    assert_equal "$from $delta $(get_ghostty_opacity)" "$from $delta $to"
+  done <<'EOF'
+55 -0.20 0.50
+98 0.10 1.00
+30 -0.05 0.30
+30 0.05 0.35
+EOF
 }
 
 @test "tmux gets a transparent override below full opacity and none at full" {

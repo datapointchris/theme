@@ -984,16 +984,15 @@ change_opacity() {
   local current
   current=$(get_current_opacity)
 
-  # Calculate new opacity using awk for floating point
+  # A step down stops at 0.5, and one from below that stays where it is. A value
+  # under the floor was set on purpose, so no step may jump it to the floor.
   local new_opacity
-  new_opacity=$(awk "BEGIN {printf \"%.2f\", $current + $delta}")
-
-  # Clamp between 0.5 and 1.0
-  if awk "BEGIN {exit !($new_opacity < 0.5)}"; then
-    new_opacity="0.50"
-  elif awk "BEGIN {exit !($new_opacity > 1.0)}"; then
-    new_opacity="1.00"
-  fi
+  new_opacity=$(awk -v current="$current" -v delta="$delta" 'BEGIN {
+    stepped = current + delta
+    if (delta < 0 && stepped < 0.5) stepped = (current < 0.5) ? current : 0.5
+    if (stepped > 1) stepped = 1
+    printf "%.2f", stepped
+  }')
 
   # Apply to all terminals and waybar
   local applied=()

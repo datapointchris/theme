@@ -369,7 +369,7 @@ opacity_usage() {
   current              Show current opacity
   set <0-100>          Set opacity to specific value
   up                   Increase opacity by 5%
-  down                 Decrease opacity by 5%
+  down                 Decrease opacity by 5%, no lower than 50%
 EOF
 
     print_section "Notes" "blue"
@@ -392,7 +392,7 @@ Commands
   current              Show current opacity
   set <0-100>          Set opacity to specific value
   up                   Increase opacity by 5%
-  down                 Decrease opacity by 5%
+  down                 Decrease opacity by 5%, no lower than 50%
 
 Notes
 -----
