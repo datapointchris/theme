@@ -196,10 +196,11 @@ it carries the module name, which is the colorscheme's name with hyphens replace
   name. `tests/generators.bats` pins both the quoting and the exit.
 - **A generator runs once per theme, so per-key `yq` calls are the cost.** `load_theme` reads
   `theme.yml` in a single yq pass. Add to that one program rather than alongside it.
-- **An apply discards stderr, so a warning needs the array and not `echo`.**
+- **An app's apply step discards stderr, so its warning needs the array and not `echo`.**
   `apply_theme_to_apps` calls every `apply_*` as `apply_x "$theme" 2>/dev/null`, which keeps `cp`
-  and reload noise off the screen and throws away anything written to stderr during an apply.
-  `apply_warn` appends to `APPLY_WARNINGS`. `apply_theme_to_apps` runs in a subshell, so it hands
+  and reload noise off the screen and throws away anything that function writes to stderr. The
+  wallpaper is not one of those steps. `_apply_background_step` keeps the stderr of
+  `apply_background` and passes it to `apply_warn` when the step fails. `apply_warn` appends to `APPLY_WARNINGS`. `apply_theme_to_apps` runs in a subshell, so it hands
   its warnings back as `WARNING:` rows, and `apply_theme` prints them all after the last tick.
 - **An apply sets the wallpaper last, after the reloads.** Rendering one can take as long as
   everything else in the apply, so a step before `reload_apps` keeps every open app in the old
