@@ -118,7 +118,9 @@ same output file, so a role-based mapping puts a green in the slot a generator d
 - `base0D` is the single most-used slot (`rg -c BASE0D lib/generators/*.sh`), and generators
   treat it as the primary UI accent, not as "the blue". If a theme's true blue is a loud
   diagnostic color, set `base0D` to the restrained blue and put the intended accent in
-  `extended.ui_accent`, which overrides `BASE0D` in every generator that draws UI chrome.
+  `extended.ui_accent`. It overrides `BASE0D` only in the generators that read it, which
+  `rg -li ui_accent lib/generators` lists. Any other generator ignores it, so an accent drawn
+  there from `BASE0D` stays the restrained blue.
 - `base06`/`base07` are "lighter/lightest foreground". Duplicating `base05` when a palette has no
   lighter ink is normal.
 - The `extended` block is optional, but generators read a fixed set of keys from it and silently
