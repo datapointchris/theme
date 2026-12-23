@@ -55,6 +55,23 @@ setup() {
   assert_output "true"
 }
 
+@test "a rating without a message is saved and exits 0" {
+  stub_commands_that_leave_the_sandbox
+  set_current_theme gruvbox
+  set_current_background generated:plasma
+
+  local verb
+  local -a words
+  for verb in like dislike "background like" "background dislike"; do
+    read -ra words <<<"$verb"
+    run "$THEME_ROOT/bin/theme" "${words[@]}"
+    assert_equal "$verb: $status" "$verb: 0"
+  done
+
+  run jq -r '.action' "$THEME_HISTORY_FILE" "$BACKGROUND_HISTORY_FILE"
+  assert_output $'like\ndislike\nlike\ndislike'
+}
+
 #==============================================================================
 # NORMALIZATION ON READ
 #==============================================================================

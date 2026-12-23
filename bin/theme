@@ -850,7 +850,9 @@ mark_liked() {
   log_action "like" "$theme" "$message"
   sync_after_action
   echo "Liked: $display_info"
-  [[ -n "$message" ]] && echo "  Reason: $message"
+  if [[ -n "$message" ]]; then
+    echo "  Reason: $message"
+  fi
 }
 
 mark_disliked() {
@@ -870,7 +872,9 @@ mark_disliked() {
   log_action "dislike" "$theme" "$message"
   sync_after_action
   echo "Disliked: $display_info"
-  [[ -n "$message" ]] && echo "  Reason: $message"
+  if [[ -n "$message" ]]; then
+    echo "  Reason: $message"
+  fi
 }
 
 add_note() {
@@ -1939,7 +1943,9 @@ main() {
           else
             echo "  Background: $bg_value"
           fi
-          [[ -n "$message" ]] && echo "  Note: $message"
+          if [[ -n "$message" ]]; then
+            echo "  Note: $message"
+          fi
           ;;
         dislike)
           local message="${*:3}"
@@ -1964,7 +1970,9 @@ main() {
           else
             echo "  Background: $bg_value"
           fi
-          [[ -n "$message" ]] && echo "  Note: $message"
+          if [[ -n "$message" ]]; then
+            echo "  Note: $message"
+          fi
           ;;
         reject)
           local message="${*:3}"
