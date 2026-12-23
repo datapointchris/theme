@@ -272,17 +272,19 @@ it carries the module name, which is the colorscheme's name with hyphens replace
 
 ## What the third-party programs can reach, and why each is accepted
 
-Four outside programs get something of the user's beyond a color file. Each is recorded here
-by what it reaches, what it gives that nothing safer does, and what one leak would cost.
+These outside programs get something of the user's beyond a color file: `gowall`,
+`ascii-image-converter`, `triangle`, ImageMagick, and `gh`. Each is recorded here by what it
+reaches, what it gives that nothing safer does, and what one leak would cost.
 
-### `gowall`, `ascii-image-converter` and `triangle` read the user's own photos
+### `gowall`, `ascii-image-converter`, `triangle` and ImageMagick read the user's own photos
 
-Three background modes hand each source image to these binaries. Each mode ends in
+The photo modes hand each source image to these programs. Each mode ends in
 `lib/generators/background-recolor.sh`, which runs `gowall convert`:
 
-- `recolor` runs `gowall` alone.
-- `ascii` runs `ascii-image-converter` first, in `background-ascii.sh`.
-- `lowpoly` runs `triangle` first on a scaled copy of the photo, in `background-lowpoly.sh`.
+- `recolor` runs `gowall`, then ImageMagick's `magick` to darken the result.
+- `ascii` runs `ascii-image-converter` first, in `background-ascii.sh`, and skips the darkening.
+- `lowpoly` runs ImageMagick's `convert` on the photo to scale it, then `triangle` on the scaled
+  copy, in `background-lowpoly.sh`. The recolor step darkens its result too.
 
 - **What they reach.** Every image under the entries in
   `~/.config/theme/background-sources.conf`. `theme background source add` writes a `file:` or a
@@ -293,12 +295,14 @@ Three background modes hand each source image to these binaries. Each mode ends 
   user's home on WSL.
 - **Why they are accepted.** Recoloring a photo to a palette, and rendering it as ASCII art, are
   image work that nothing in this repo or in ImageMagick does as well. `triangle` cuts a photo
-  into the triangles that `lowpoly` is named for. The `generated:` modes need none of the three,
-  and a user who adds no source never runs them.
-- **Their blast radius.** None is pinned. The install hints are `go install ...@latest` and a
-  third-party Homebrew tap, so the binary run is whatever those served on the day it was
-  installed. A compromised build can read every photo in the configured directories with the
-  user's own rights. Keep sources to a wallpaper folder rather than a whole photo library.
+  into the triangles that `lowpoly` is named for. ImageMagick does the scaling and darkening
+  around them. The `generated:` modes read no photo, though `plasma` draws with ImageMagick, and a
+  user who adds no source hands none of these programs a photo.
+- **Their blast radius.** None is pinned. ImageMagick comes from the user's package manager. The
+  install hints for the others are `go install ...@latest` and a third-party Homebrew tap, so the
+  binary run is whatever those served on the day it was installed. A compromised
+  build can read every photo in the configured directories with the user's own rights. Keep
+  sources to a wallpaper folder rather than a whole photo library.
 
 ### `gh` pushes the theme history to a gist
 
