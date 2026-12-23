@@ -124,11 +124,15 @@ same output file, so a role-based mapping puts a green in the slot a generator d
 - `base06`/`base07` are "lighter/lightest foreground". Duplicating `base05` when a palette has no
   lighter ink is normal.
 - The `extended` block is optional, but generators read a fixed set of keys from it and silently
-  fall back when one is absent. List what is actually consumed:
+  fall back when one is absent. List the keys that the shell code reads:
 
   ```bash
   rg -o --no-filename "EXTENDED_[A-Z0-9_]+" lib/ | sort -u
   ```
+
+  The Python generators read more keys, by their lowercase names. `SEMANTIC_COLORS` in
+  `lib/neovim_highlights.py` names the ones that `neovim.py` and `tui-theme.py` share. The
+  `extended.get` calls in `lib/generators/tui-theme.py` name the rest.
 
 ### The Generated Neovim Colorscheme
 
