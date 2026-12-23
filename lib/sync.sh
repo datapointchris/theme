@@ -31,6 +31,18 @@ is_sync_enabled() {
     && jq -e '.enabled == true' "$THEME_SYNC_STATE_FILE" &>/dev/null
 }
 
+# Why is_sync_enabled said no, on stderr, for the commands a person types. The
+# automatic callers check is_sync_enabled first and stay quiet.
+_sync_explain_disabled() {
+  if [[ "${THEME_ENV:-}" == "development" ]]; then
+    echo "Error: sync is disabled in dev mode" >&2
+  elif [[ ! -f "$THEME_SYNC_STATE_FILE" ]]; then
+    echo "Error: sync is not set up. Run 'theme sync init'." >&2
+  else
+    echo "Error: sync is off. Run 'theme sync on' to resume it." >&2
+  fi
+}
+
 _sync_get_gist_id() {
   if [[ -f "$THEME_SYNC_STATE_FILE" ]]; then
     jq -r '.gist_id // empty' "$THEME_SYNC_STATE_FILE"
@@ -54,9 +66,18 @@ _sync_update_state() {
     >"$THEME_SYNC_STATE_FILE"
 }
 
+# Prints the sync gist's id, or nothing when the account holds none.
+#
+# Fails when the gists cannot be listed, because sync_init creates a gist when
+# this prints nothing, and a second one would split the history. gh's own error
+# reaches stderr as the reason.
 _sync_find_gist() {
-  gh gist list --limit 100 2>/dev/null \
-    | grep -F "$THEME_GIST_DESCRIPTION" \
+  local listing
+  if ! listing=$(gh gist list --limit 100); then
+    echo "Error: could not list your gists to look for $THEME_GIST_DESCRIPTION" >&2
+    return 1
+  fi
+  grep -F "$THEME_GIST_DESCRIPTION" <<<"$listing" \
     | head -1 \
     | awk '{print $1}' || true
 }
@@ -188,14 +209,21 @@ sync_init() {
   fi
 
   local gist_id
-  gist_id=$(_sync_find_gist)
+  gist_id=$(_sync_find_gist) || return 1
 
   if [[ -n "$gist_id" ]]; then
     echo "Found existing gist: $gist_id"
 
+    # Saved before the pull, which reads the gist id from the state file and
+    # refuses while sync is not enabled.
+    _sync_update_state "$gist_id" true
+
     echo "Merging with local history..."
     if sync_pull; then
       echo "✓ Merged remote history"
+    else
+      echo "✗ Could not merge remote history. Sync is on, and the next pull retries." >&2
+      return 1
     fi
   else
     echo "Creating new gist..."
@@ -207,9 +235,8 @@ sync_init() {
     fi
 
     echo "Created gist: $gist_id"
+    _sync_update_state "$gist_id" true
   fi
-
-  _sync_update_state "$gist_id" true
 
   echo ""
   echo "✓ Sync initialized!"
@@ -217,17 +244,19 @@ sync_init() {
   echo "  History will sync automatically."
 }
 
-# Fails, leaving the local history as it was, when any machine's file cannot be
-# read.
+# Fails, leaving the local history as it was, when sync is off or any machine's
+# file cannot be read.
 sync_pull() {
   if ! is_sync_enabled; then
-    return 0
+    _sync_explain_disabled
+    return 1
   fi
 
   local gist_id
   gist_id=$(_sync_get_gist_id)
 
   if [[ -z "$gist_id" ]]; then
+    echo "Error: no gist id in $THEME_SYNC_STATE_FILE. Run 'theme sync init'." >&2
     return 1
   fi
 
@@ -272,19 +301,25 @@ _sync_merge_gist() {
   return 0
 }
 
+# Pulls, then uploads this machine's rows to its own file in the gist, and prints
+# which of the two outcomes it reached: rows sent, or none to send. Fails when
+# sync is off, the gist cannot be read, or the upload is refused.
 sync_push() {
   if ! is_sync_enabled; then
-    return 0
+    _sync_explain_disabled
+    return 1
   fi
 
   local gist_id
   gist_id=$(_sync_get_gist_id)
 
   if [[ -z "$gist_id" ]]; then
+    echo "Error: no gist id in $THEME_SYNC_STATE_FILE. Run 'theme sync init'." >&2
     return 1
   fi
 
   if [[ ! -f "$THEME_HISTORY_FILE" ]] || [[ ! -s "$THEME_HISTORY_FILE" ]]; then
+    echo "Nothing to push: the local history is empty"
     return 0
   fi
 
@@ -300,6 +335,7 @@ sync_push() {
 
   if [[ ! -s "$slice" ]]; then
     rm -rf "$tmpdir"
+    echo "Nothing to push: the local history holds no rows from this machine"
     return 0
   fi
 
@@ -312,11 +348,15 @@ sync_push() {
     edit_args=(--add "$slice")
   fi
 
-  local pushed=0
-  gh gist edit "$gist_id" "${edit_args[@]}" &>/dev/null && pushed=1
+  local gh_error
+  if ! gh_error=$(gh gist edit "$gist_id" "${edit_args[@]}" 2>&1 >/dev/null); then
+    rm -rf "$tmpdir"
+    echo "Error: could not write $own_file to gist $gist_id: $gh_error" >&2
+    return 1
+  fi
   rm -rf "$tmpdir"
 
-  if [[ "$pushed" -eq 1 ]] && [[ -f "$THEME_SYNC_STATE_FILE" ]]; then
+  if [[ -f "$THEME_SYNC_STATE_FILE" ]]; then
     local timestamp
     timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
     local state
@@ -324,7 +364,7 @@ sync_push() {
     echo "$state" | jq --arg ts "$timestamp" '.last_sync = $ts' >"$THEME_SYNC_STATE_FILE"
   fi
 
-  return 0
+  echo "✓ Pushed to remote"
 }
 
 sync_status() {
@@ -403,25 +443,34 @@ sync_on() {
     echo "$state" | jq '.enabled = true' >"$THEME_SYNC_STATE_FILE"
     echo "✓ Sync enabled"
 
-    sync_pull
-    sync_push
+    if ! sync_pull || ! sync_push; then
+      echo "✗ The first sync failed. Sync stays on, and the next action retries." >&2
+      return 1
+    fi
   else
     echo "Sync was not initialized."
     echo "Run 'theme sync init' first."
   fi
 }
 
+# For a command that logs an action. The push runs in the background, so its
+# result is never known here, and the line says only that it started.
 sync_after_action() {
   if is_sync_enabled; then
-    echo "✓ Synced via GitHub Gist"
+    echo "Syncing to GitHub Gist in the background"
     sync_push &>/dev/null &
     disown 2>/dev/null || true
   fi
 }
 
+# For a command about to read the history. A failed pull leaves the local
+# history as it was, and the command goes on with that.
 sync_before_read() {
   if is_sync_enabled; then
-    sync_pull &>/dev/null || true
-    echo "✓ Synced via GitHub Gist"
+    if sync_pull &>/dev/null; then
+      echo "✓ Synced via GitHub Gist"
+    else
+      echo "✗ Could not sync with GitHub Gist; showing local history" >&2
+    fi
   fi
 }

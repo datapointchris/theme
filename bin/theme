@@ -2167,9 +2167,7 @@ main() {
           sync_status
           ;;
         push)
-          if sync_push; then
-            echo "✓ Pushed to remote"
-          else
+          if ! sync_push; then
             echo "✗ Push failed" >&2
             exit 1
           fi

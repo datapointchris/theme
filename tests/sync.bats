@@ -126,6 +126,28 @@ $(record 2025-01-01T00:00:00Z macmini nord apply)"
 {"from":"desktop"}'
 }
 
+@test "a push or pull fails when sync is not set up, and a push when gh refuses it" {
+  run sync_push
+  assert_failure
+  run sync_pull
+  assert_failure
+
+  # A gh that reads the gist and refuses the upload, as a token without the
+  # gist scope does.
+  add_history_record "2025-01-01T00:00:00Z" gruvbox apply "" arch "$(_storage_get_machine_id)"
+  printf '{"enabled": true, "gist_id": "fixture"}\n' >"$THEME_SYNC_STATE_FILE"
+  cat >"$BATS_TEST_TMPDIR/stubs/gh" <<'EOF'
+#!/usr/bin/env bash
+[[ "$1" == "api" ]] && echo '{"files": {}}'
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/stubs/gh"
+
+  run sync_pull
+  assert_success
+  run sync_push
+  assert_failure
+}
+
 @test "the filename carries this machine's id" {
   run _sync_history_filename
   assert_success
