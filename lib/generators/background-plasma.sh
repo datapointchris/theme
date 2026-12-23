@@ -28,8 +28,8 @@ eval "$(load_colors "$input_file")"
 generate_plasma() {
   # Multi-colored nebula clouds using accent palette. Rendered at full target
   # resolution — this is slow at 4K (five plasma:fractal + blur passes), so
-  # backgrounds are pre-generated into the cache (`theme pre-generate`) and apply
-  # copies from there rather than generating on the fly.
+  # `theme background pre-generate` fills a cache that apply copies from. Apply
+  # renders one itself only when the cache lacks it.
   local colors=("$BASE0D" "$BASE0E" "$BASE0C" "$BASE09" "$BASE0B")
 
   # Generate base with first plasma

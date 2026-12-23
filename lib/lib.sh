@@ -1705,8 +1705,8 @@ render_background() {
   generators_dir="$(dirname "${BASH_SOURCE[0]}")/generators"
 
   if [[ "$bg_type" == "generated" ]]; then
-    # Full-resolution renders are slow, so `theme pre-generate` fills a cache and
-    # apply copies from it; a miss falls through to rendering on the spot.
+    # Full-resolution renders are slow, so `theme background pre-generate` fills a
+    # cache and apply copies from it; a miss falls through to rendering on the spot.
     local cache_file="$BACKGROUND_CACHE_DIR/$theme_id/${bg_value}.png"
     if [[ -f "$cache_file" ]]; then
       cp "$cache_file" "$output_file"

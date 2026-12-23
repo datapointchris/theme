@@ -236,7 +236,7 @@ Commands
   reject <reason>      Reject background for this theme
   history              Show background history
   rank [--global]      Show background rankings
-  pre-generate         Pre-generate all backgrounds (instant switching)
+  pre-generate         Pre-render the plasma background for every theme; photo modes still render on each apply
   cache-clear          Clear background cache
 
 Subcommands
@@ -1418,8 +1418,9 @@ verify_system() {
 #==============================================================================
 
 generate_all_backgrounds() {
-  echo "Pre-generating all theme backgrounds at ${BACKGROUND_WIDTH}x${BACKGROUND_HEIGHT}..."
-  echo "This takes a while (plasma is heavy at 4K) but makes theme switching an instant copy."
+  echo "Pre-rendering the plasma background for every theme at ${BACKGROUND_WIDTH}x${BACKGROUND_HEIGHT}..."
+  echo "This takes a while (plasma is heavy at 4K). An apply then copies the plasma background instead of rendering it."
+  echo "The photo modes still render on each apply."
   echo ""
 
   require_imagemagick_convert || exit 1

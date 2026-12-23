@@ -147,7 +147,7 @@ theme background rotate       # Pick a new background, keep the theme
 theme background list         # List available backgrounds and current mode
 theme background like         # Rate the current background (per theme)
 theme background rank         # Rankings for this theme (--global for all)
-theme background pre-generate # Pre-render all backgrounds for instant switching
+theme background pre-generate # Pre-render the plasma background for every theme
 
 # Which kinds of background to draw from
 theme background mode current
@@ -159,6 +159,9 @@ theme background source add ~/Pictures/wallpapers
 theme background source list
 theme background source verify
 ```
+
+An apply copies a pre-rendered plasma background from the cache. The photo modes
+still render on each apply.
 
 ### Opacity
 
