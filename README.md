@@ -270,11 +270,16 @@ Both commands come from [`bashselfupdate`](https://github.com/datapointchris/bas
 
 - **Windows Terminal** — terminal colors
 
-Additional generators (Alacritty, VS Code, walker, swayosd, GTK icons) live in
-`lib/generators/`. Run them through `lib/generate-all.sh`, never one at a time —
-the script owns the generator-to-filename map, and a one-off invocation leaves a
-theme with a file set no other theme has. VS Code differs only in that `theme
-apply` does not deploy its output; it is generated with everything else.
+Every theme also ships files that `theme apply` does not deploy, for Alacritty,
+Chromium, walker, swayosd, the Hyprland picker, and GTK icons. Their generators
+live in `lib/generators/`. Run them through `lib/generate-all.sh`, never one at a
+time — the script owns the generator-to-filename map, and a one-off invocation
+leaves a theme with a file set no other theme has.
+
+VS Code is separate, and `generate-all.sh` does not run its generator. Run
+`lib/generators/vscode.sh <theme.yml> [output-file]` by hand. It writes the
+extension and theme name to select in VS Code, and skips a theme whose
+`theme.yml` sets no `meta.vscode_extension`.
 
 ## Theme Types
 
