@@ -178,8 +178,8 @@ Restart the terminal to see opacity changes.
 theme browsers                # Show detected browsers and theme status
 ```
 
-Firefox-based browsers and Vivaldi are themed automatically on `theme apply`.
-Firefox-based browsers require
+`theme apply` themes Firefox-based browsers on every platform, and Vivaldi on
+macOS and Arch Linux. Firefox-based browsers require
 `toolkit.legacyUserProfileCustomizations.stylesheets = true` in `about:config`,
 then a restart, for `userChrome.css` to take effect.
 
@@ -226,8 +226,6 @@ Both commands come from [`bashselfupdate`](https://github.com/datapointchris/bas
 
 ### All Platforms
 
-- **Ghostty** — terminal emulator (colors + tab CSS)
-- **Kitty** — terminal emulator
 - **tmux** — terminal multiplexer
 - **btop** — system monitor (reloads in place from btop 1.3.1)
 - **abtop** — AI agent monitor. Needs [the fork](https://github.com/datapointchris/abtop)
@@ -243,9 +241,15 @@ Both commands come from [`bashselfupdate`](https://github.com/datapointchris/bas
 - **yazi** — file manager
 - **sioyek** — PDF viewer (custom color mode)
 - **Neovim** — text editor (via colorscheme plugins or generated)
-- **Browsers** — Firefox-based (Zen, Librewolf, Firefox, Thunderbird) and Vivaldi
+- **Browsers** — Firefox-based (Zen, Librewolf, Firefox, Thunderbird)
 - **Wallpaper** — themed desktop background, set through Finder on macOS,
   hyprpaper on Hyprland, and the Windows host on WSL
+
+### macOS and Arch Linux
+
+- **Ghostty** — terminal emulator (colors + tab CSS)
+- **Kitty** — terminal emulator
+- **Vivaldi** — browser
 
 ### macOS
 
