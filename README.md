@@ -170,7 +170,9 @@ theme opacity up              # Increase by 5%
 theme opacity down            # Decrease by 5%, no lower than 50%
 ```
 
-Restart the terminal to see opacity changes.
+Open terminals change at once, with two exceptions. Ghostty on macOS needs a
+restart. Kitty changes in place only when `kitty.conf` had
+`dynamic_background_opacity yes` before it started.
 
 ### Browser Theming
 

@@ -338,7 +338,9 @@ Commands
 
 Notes
 -----
-  Open terminals change at once. Ghostty on macOS needs a restart.
+  Open terminals change at once, with two exceptions:
+  Ghostty on macOS needs a restart. Kitty changes in place only when
+  kitty.conf had 'dynamic_background_opacity yes' before it started.
   Value 100 = fully opaque, 0 = fully transparent.
 
 Examples
