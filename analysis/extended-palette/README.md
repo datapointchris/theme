@@ -42,4 +42,4 @@ These represent the ~10% of predictions that differ from hand-crafted themes.
 
 ## Usage
 
-The actual generator is at `scripts/generate_all_extended.py`. These analysis scripts were used to develop the prediction rules.
+No generator ships from this work, and each `theme.yml` carries its own `extended` block. `generate_extended_rules.py` holds the prediction rules, and the other scripts were used to develop them. [Running the scripts](../README.md#running-the-scripts) gives the command.
