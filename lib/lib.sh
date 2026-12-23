@@ -88,6 +88,7 @@ THEME_APPLY_STEPS=(
   "waybar:arch"
   "hyprlock:arch"
   "dunst:arch"
+  "mako:arch"
   "rofi:arch"
   "windows-terminal:wsl"
 )
@@ -1995,6 +1996,20 @@ apply_dunst() {
   return 0
 }
 
+# Apply mako theme (Arch). mako reads it once the user's own config includes
+# the pointer.
+apply_mako() {
+  local theme="$1"
+  local lib_path
+  lib_path=$(get_library_path "$theme")
+
+  if [[ -z "$lib_path" ]] || [[ ! -f "$lib_path/mako.conf" ]]; then
+    return 1
+  fi
+
+  install_themed_artifact "$lib_path/mako.conf" "$HOME/.config/mako/themes" "$theme.conf" "current.conf"
+}
+
 # Apply rofi theme (Arch)
 apply_rofi() {
   local theme="$1"
@@ -2373,6 +2388,13 @@ reload_dunst() {
   return 1
 }
 
+# makoctl reaches mako over the session bus, which can start a notification
+# daemon to answer the call, so it runs only while mako does.
+reload_mako() {
+  pgrep -x mako &>/dev/null || return 1
+  makoctl reload &>/dev/null || true
+}
+
 # Starts a desktop daemon outside the apply's cgroup. Hyprland's child sits where login started
 # it, so the daemon lives as if login had started it. start_detached is the fallback.
 start_session_daemon() {
@@ -2409,7 +2431,7 @@ reload_apps() {
   # rofi loads its theme on next launch, hyprlock on next lock.
   local reloadable=(tmux btop abtop tui-theme)
   if [[ "$platform" == "arch" ]]; then
-    reloadable+=(kitty ghostty hyprland waybar dunst)
+    reloadable+=(kitty ghostty hyprland waybar dunst mako)
   fi
 
   # A reload returns 1 when its app is not running, which errexit would turn

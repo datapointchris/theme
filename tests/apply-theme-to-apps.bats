@@ -27,7 +27,7 @@ setup() {
   local artifact
   for artifact in ghostty.conf kitty.conf tmux.conf btop.theme abtop.theme tui-theme.json \
     flavor.toml userChrome.css bat.tmTheme delta.conf sioyek.config hyprland.lua \
-    waybar.css hyprlock.conf dunst.conf rofi.rasi; do
+    waybar.css hyprlock.conf dunst.conf mako.conf rofi.rasi; do
     printf 'generated for alpha-dark\n' >"$THEMES_DIR/alpha-dark/$artifact"
   done
   printf '{"id":"alpha-dark","name":"Alpha Dark"}\n' >"$THEMES_DIR/alpha-dark/vivaldi.json"
@@ -70,12 +70,13 @@ assert_installed() {
 
   PLATFORM=arch run pipeline "apply_theme_to_apps alpha-dark 2>/dev/null"
   assert_success
-  assert_line "APPLIED:ghostty kitty tmux btop abtop tui-theme yazi browsers vivaldi bat delta sioyek hyprland waybar hyprlock dunst rofi"
+  assert_line "APPLIED:ghostty kitty tmux btop abtop tui-theme yazi browsers vivaldi bat delta sioyek hyprland waybar hyprlock dunst mako rofi"
   assert_line "SKIPPED:none"
 
   assert_equal "$(get_current_theme)" "alpha-dark"
   assert_installed ghostty/themes/current.conf kitty/themes/current-theme.conf \
     hypr/themes/current.lua waybar/themes/current.css hypr/themes/hyprlock.conf \
-    rofi/themes/current.rasi dunst/dunstrc.d/99-theme.conf
+    rofi/themes/current.rasi dunst/dunstrc.d/99-theme.conf \
+    mako/themes/current.conf
   assert_equal "$(jq -r '.vivaldi.themes.current' "$vivaldi/Default/Preferences")" "alpha-dark"
 }

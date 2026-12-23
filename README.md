@@ -255,7 +255,9 @@ Both commands come from [`bashselfupdate`](https://github.com/datapointchris/bas
 - **Hyprlock** — lock screen
 - **Waybar** — status bar
 - **Rofi** — application launcher
-- **Dunst** / **Mako** — notification daemons
+- **Dunst** — notification daemon
+- **Mako** — notification daemon (add `include=~/.config/mako/themes/current.conf`
+  to `~/.config/mako/config`, above its first `[section]`)
 
 ### WSL
 
