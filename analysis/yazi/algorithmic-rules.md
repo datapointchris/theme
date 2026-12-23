@@ -73,15 +73,8 @@ For themes with ANSI_BRIGHT_* variants:
 
 ### Rule 2: Philosophy Detection
 
-```bash
-detect_philosophy(theme_name):
-  IF "gruvbox" in theme_name:
-    return "cool"
-  ELSE IF "rose-pine" in theme_name:
-    return "signature"
-  ELSE:
-    return "warm"
-```
+The generator reads a theme's philosophy from its colors and never from its name, so a theme
+nobody has seen gets one too. The `detect_*` functions in `lib/generators/yazi.sh` hold the tests.
 
 ### Rule 3: Universal Semantic Overrides
 
@@ -132,12 +125,9 @@ could be algorithmically computed but requires theme-specific knowledge.
 
 ## Implementation
 
-The `yazi_algorithmic.sh` generator implements these rules:
-
-1. Detects philosophy from theme name
-2. Computes brightness of ANSI vs BASE variants
-3. Applies philosophy-specific color selections
-4. Falls back to semantic defaults when needed
+The generator is `lib/generators/yazi.sh`. Its `select_*` functions choose the color for each
+element. The tables above record what the hand-crafted flavors do. Where a table and a `select_*`
+function differ, the function decides the generated color.
 
 This approach:
 
