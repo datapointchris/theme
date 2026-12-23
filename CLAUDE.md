@@ -432,8 +432,9 @@ or a generator is not deterministic.
 
 ## Generators worth knowing
 
-`ls lib/generators/` is the list, and each takes `<theme.yml> [output]`. `theme --help` lists the
-CLI verbs. These generators behave unlike the rest:
+`ls lib/generators/` is the list. Each takes a `theme.yml` first, and what follows differs, so
+`rg -i 'usage:' lib/generators` prints the arguments of each. `theme --help` lists the CLI verbs.
+These generators behave unlike the rest:
 
 - `sioyek.sh` emits a managed block spliced into the user's config, not a whole file.
 - `firefox-based.sh` writes one userChrome.css covering Firefox, Zen, Librewolf and Thunderbird.
