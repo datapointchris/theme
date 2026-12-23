@@ -220,10 +220,11 @@ it carries the module name, which is the colorscheme's name with hyphens replace
   `generate-all.sh`.
 - **Parenthesize a jq object value that pipes into `//`**: `last_used: map(…) |
   max_by(.ts) | .ts // "never"` parses on jq 1.8 and is a *syntax error* on 1.7,
-  which fails the whole program rather than that one field. The workstations run
-  1.8 and the CI runner runs 1.7, so this shape passes locally and breaks in CI —
-  and broke `get_theme_stats()` in `lib/storage.sh`, which `theme info` reaches,
-  on any machine still on 1.7. `jq --version` before believing a jq program works.
+  which fails the whole program rather than that one field. CI installs the
+  `jq_version` pinned in `.github/workflows/validate.yml`, which accepts this
+  shape, so a green run does not catch it. `get_theme_stats()` in
+  `lib/storage.sh` parenthesizes its own, or `theme info` would fail on any
+  machine with 1.7.
 - **A color pair upstream never tuned is solved, not blended by a fixed fraction.** A fixed
   fraction lands at a different perceived strength on every palette. `band` and `legible` in
   `lib/contrast.sh` search for the blend that hits a target contrast ratio against that theme's
