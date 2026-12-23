@@ -37,9 +37,12 @@ Core:
 Optional:
 
 - `bat` — syntax-highlighted output in `theme log`
-- `imagemagick` (`convert`) — the `plasma` and `lowpoly` backgrounds
-- `gowall` — the `recolor` background
+- `imagemagick` — the `plasma` and `lowpoly` backgrounds, through `convert`. The
+  `recolor` and `lowpoly` backgrounds are also darkened with `magick`, and stay
+  brighter without it
+- `gowall` — the `recolor`, `ascii`, and `lowpoly` backgrounds
 - `ascii-image-converter` — the `ascii` background
+- `triangle` — the `lowpoly` background
 
 ## First run
 
