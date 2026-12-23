@@ -28,9 +28,7 @@ fi
 # subscript as an arithmetic expression and reformats [ghostty-css] into
 # [ghostty - css] — a legal associative key, spaces and all, whose generator path
 # then resolves to "lib/generators/ghostty - css.sh". That file does not exist, so
-# the job was dropped by the existence check below and four generators
-# (ghostty-css, windows-terminal, firefox-based, hyprland-picker) stopped running
-# with the script still reporting every job successful.
+# the existence check below stops the whole run.
 declare -A GENERATOR_OUTPUT=(
   ["ghostty"]="ghostty.conf"
   ["ghostty-css"]="ghostty.css"

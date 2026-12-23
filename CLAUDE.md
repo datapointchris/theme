@@ -191,10 +191,9 @@ it carries the module name, which is the colorscheme's name with hyphens replace
   legacy artifact (`mako.ini`) came back into eight themes: the regeneration ran outside the
   script that owns the filename map.
 - **Keep `GENERATOR_OUTPUT`'s subscripts quoted.** Unquoted, shfmt reads a subscript as
-  arithmetic and rewrites `[ghostty-css]` as `[ghostty - css]`. Bash accepts the key, so the only
-  symptom is a generator path that does not exist while every run reports all its jobs
-  successful. `tests/generators.bats` pins this. The totals the script prints cannot, because
-  they come from the map rather than the jobs.
+  arithmetic and rewrites `[ghostty-css]` as `[ghostty - css]`. Bash accepts the key, and
+  `generate-all.sh` then exits 1 before it runs any job, because no generator script has that
+  name. `tests/generators.bats` pins both the quoting and the exit.
 - **A generator runs once per theme, so per-key `yq` calls are the cost.** `load_theme` reads
   `theme.yml` in a single yq pass. Add to that one program rather than alongside it.
 - **An apply discards stderr, so a warning needs the array and not `echo`.**
