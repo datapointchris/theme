@@ -15,7 +15,8 @@ generated data live at:
 ~/.local/state/theme/current         - Current theme ID
 ~/.local/state/theme/sync-state.json - Sync configuration
 ~/.local/state/theme/schedule.json   - Outcome of the last scheduled check
-~/.cache/theme/backgrounds/          - Pre-rendered backgrounds per theme
+~/.cache/theme/backgrounds/          - Pre-rendered generated backgrounds per theme
+~/.cache/theme/current/              - The wallpaper last rendered, photos included
 ~/.cache/theme/gowall/               - Per-theme gowall palettes, as JSON
 ~/.cache/theme/vivaldi/              - The theme staged for an open Vivaldi, and its waiter's pid
 ```
@@ -200,8 +201,9 @@ it carries the module name, which is the colorscheme's name with hyphens replace
   `apply_theme_to_apps` calls every `apply_*` as `apply_x "$theme" 2>/dev/null`, which keeps `cp`
   and reload noise off the screen and throws away anything that function writes to stderr. The
   wallpaper is not one of those steps. `_apply_background_step` keeps the stderr of
-  `apply_background` and passes it to `apply_warn` when the step fails. `apply_warn` appends to `APPLY_WARNINGS`. `apply_theme_to_apps` runs in a subshell, so it hands
-  its warnings back as `WARNING:` rows, and `apply_theme` prints them all after the last tick.
+  `apply_background` and passes it to `apply_warn` when the step fails. `apply_warn` appends to
+  `APPLY_WARNINGS`. `apply_theme_to_apps` runs in a subshell, so it hands its warnings back as
+  `WARNING:` rows, and `apply_theme` prints them all after the last tick.
 - **An apply sets the wallpaper last, after the reloads.** Rendering one can take as long as
   everything else in the apply, so a step before `reload_apps` keeps every open app in the old
   theme for that long. `THEME_APPLY_STEPS` holds the apps only.
@@ -283,7 +285,9 @@ Three background modes hand each source image to these binaries. Each mode ends 
   `~/.config/theme/background-sources.conf`. `theme background source add` writes a `file:` or a
   `dir:` entry there, and `get_all_background_images` expands each `dir:` with a recursive `find`
   for jpg, jpeg, png and webp. So adding `~/Pictures` hands every photo below it to these
-  programs. Their output goes to `~/.cache/theme/backgrounds/`.
+  programs. Their output goes to `~/.cache/theme/current/`. The wallpaper step also copies it to
+  `~/.local/state/theme/background.png` on Hyprland, and to `Pictures/theme/` in the Windows
+  user's home on WSL.
 - **Why they are accepted.** Recoloring a photo to a palette, and rendering it as ASCII art, are
   image work that nothing in this repo or in ImageMagick does as well. `triangle` cuts a photo
   into the triangles that `lowpoly` is named for. The `generated:` modes need none of the three,
