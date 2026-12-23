@@ -1700,9 +1700,8 @@ main() {
             echo "Usage: theme opacity set <0-100>" >&2
             exit 2
           fi
-          if result=$(set_opacity "$3"); then
-            print_opacity_result "$result"
-          fi
+          result=$(set_opacity "$3") || exit $?
+          print_opacity_result "$result"
           ;;
         *)
           echo "Unknown opacity command: ${2:-}" >&2

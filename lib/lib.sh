@@ -1037,14 +1037,15 @@ change_opacity() {
   echo "$current → $new_opacity (${applied[*]})"
 }
 
-# Set opacity to an absolute value (0-100)
+# Set opacity to an absolute value (0-100). Returns 2, a usage error, for any
+# other value.
 set_opacity() {
   local value="$1"
 
   # Validate input is a number between 0 and 100
   if ! [[ "$value" =~ ^[0-9]+$ ]] || [[ "$value" -lt 0 ]] || [[ "$value" -gt 100 ]]; then
     echo "Error: opacity must be a number between 0 and 100" >&2
-    return 1
+    return 2
   fi
 
   local current

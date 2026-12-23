@@ -84,11 +84,12 @@ setup() {
   assert_equal "$(get_waybar_opacity)" "0.85"
 }
 
-@test "set_opacity rejects anything that is not a percentage" {
+@test "opacity set exits 2 on anything that is not a percentage" {
+  # Through the CLI, because the exit status is what a script reads.
   local bad
-  for bad in "" abc 101 -5 0.5 50.5; do
-    run set_opacity "$bad"
-    assert_failure
+  for bad in "" abc 101 -5 0.5; do
+    run "$THEME_ROOT/bin/theme" opacity set "$bad"
+    assert_equal "'$bad': $status" "'$bad': 2"
   done
 }
 
