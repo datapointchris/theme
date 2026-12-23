@@ -323,8 +323,10 @@ runs them by hand. `scripts/split-gist-history.sh` edits the same gist, and
 Lives in the Neovim config, as a colorscheme manager plugin spec
 (`lua/plugins/colorscheme-manager.lua`).
 
-**The coupling is two state files and nothing else.** This tool never knows
-Neovim exists — it writes state, and Neovim pulls:
+**Neovim follows two state files, and this tool never starts or signals it.** The
+one thing an apply asks about Neovim is whether a plugin theme's colorscheme is
+installed. `check_neovim_colorscheme` looks for it and warns when it is missing.
+The tool writes state, and Neovim pulls:
 
 - `~/.local/state/theme/current` holds the theme id. `theme apply` writes it; a
   libuv `fs_event` watcher on that directory wakes Neovim on the write, so there
