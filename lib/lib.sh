@@ -714,7 +714,7 @@ apply_firefox_based() {
   done
 
   if [[ $applied -eq 0 ]]; then
-    return 1
+    return "$APP_ABSENT"
   fi
 
   return 0
@@ -733,7 +733,7 @@ apply_vivaldi() {
 
   local dir
   dir=$(vivaldi_user_data_dir)
-  [[ -f "$dir/Local State" ]] || return 1
+  [[ -f "$dir/Local State" ]] || return "$APP_ABSENT"
 
   if vivaldi_running_pid "$dir" >/dev/null; then
     vivaldi_stage_theme "$lib_path/vivaldi.json" || return 1
@@ -2094,11 +2094,17 @@ apply_windows_terminal() {
 # MAIN APPLY FUNCTION
 #==============================================================================
 
+# An apply function returns this when the app it themes is not on this machine.
+# The step is skipped either way, and the line then says why rather than "error".
+APP_ABSENT=2
+
+# Usage: _print_app_status <app> <exit status of its apply function>
 _print_app_status() {
-  local app="$1"
-  local success="$2"
-  if [[ "$success" == "true" ]]; then
+  local app="$1" status="$2"
+  if ((status == 0)); then
     echo "  ✓ $app" >&2
+  elif ((status == APP_ABSENT)); then
+    echo "  - $app (not installed here)" >&2
   else
     echo "  ✗ $app (error)" >&2
   fi
@@ -2110,14 +2116,14 @@ _print_app_status() {
 
 # Usage: _apply_step <theme> <name> <apply function>
 _apply_step() {
-  local theme="$1" name="$2" apply_function="$3"
-  if "$apply_function" "$theme" 2>/dev/null; then
+  local theme="$1" name="$2" apply_function="$3" status=0
+  "$apply_function" "$theme" 2>/dev/null || status=$?
+  if ((status == 0)); then
     applied+=("$name")
-    _print_app_status "$name" "true"
   else
     skipped+=("$name")
-    _print_app_status "$name" "false"
   fi
+  _print_app_status "$name" "$status"
 }
 
 # Sets the wallpaper on the platforms that have one to set. Leaves its id in
@@ -2137,10 +2143,10 @@ _apply_background_step() {
   local background_style background_error reason
   background_error=$(mktemp)
   if background_style=$(apply_background "$theme" 2>"$background_error"); then
-    _print_app_status "background ($background_style)" "true"
+    _print_app_status "background ($background_style)" 0
     background_id=$(get_current_background)
   else
-    _print_app_status "background" "false"
+    _print_app_status "background" 1
     reason=$(paste -sd ' ' "$background_error")
     apply_warn "Background not changed: ${reason:-no reason given}"
   fi
@@ -2153,13 +2159,14 @@ _apply_vivaldi_step() {
   if vivaldi_stranded=$(vivaldi_stranded_theme); then
     apply_warn "Vivaldi never got $vivaldi_stranded: it was still open when its waiter stopped. This apply replaces it."
   fi
-  local vivaldi_status
-  if vivaldi_status=$(apply_vivaldi "$theme" 2>/dev/null); then
+  local vivaldi_status status=0
+  vivaldi_status=$(apply_vivaldi "$theme" 2>/dev/null) || status=$?
+  if ((status == 0)); then
     applied+=("vivaldi")
-    _print_app_status "vivaldi${vivaldi_status:+ ($vivaldi_status)}" "true"
+    _print_app_status "vivaldi${vivaldi_status:+ ($vivaldi_status)}" 0
   else
     skipped+=("vivaldi")
-    _print_app_status "vivaldi" "false"
+    _print_app_status "vivaldi" "$status"
   fi
 }
 
