@@ -2368,10 +2368,31 @@ reload_kitty() {
   return 1
 }
 
-# Ghostty's GTK app reloads its config through an action on the session bus.
-# Calling the bus name while no Ghostty runs would start one.
+# Addressing a Ghostty that is not running would start one, hence the pgrep.
 reload_ghostty() {
   pgrep -x ghostty &>/dev/null || return 1
+  if [[ "$(detect_platform)" == "macos" ]]; then
+    _reload_ghostty_macos
+  else
+    _reload_ghostty_gtk
+  fi
+}
+
+# The macOS app takes Ghostty action strings through its AppleScript dictionary.
+# perform action needs a terminal to run on, though reload_config reloads the app.
+_reload_ghostty_macos() {
+  command -v osascript &>/dev/null || return 1
+  osascript >/dev/null 2>&1 <<'EOF' || true
+tell application "Ghostty"
+  with timeout of 10 seconds
+    if (count terminals) > 0 then perform action "reload_config" on terminal 1
+  end timeout
+end tell
+EOF
+}
+
+# The GTK app reloads its config through an action on the session bus.
+_reload_ghostty_gtk() {
   command -v gdbus &>/dev/null || return 1
   gdbus call --session --dest com.mitchellh.ghostty --object-path /com/mitchellh/ghostty \
     --method org.gtk.Actions.Activate reload-config '[]' '{}' >/dev/null 2>&1 || true
@@ -2458,9 +2479,9 @@ reload_apps() {
   local applied_apps=" ${1:-} "
 
   # rofi loads its theme on next launch, hyprlock on next lock.
-  local reloadable=(tmux btop abtop tui-theme)
+  local reloadable=(tmux btop abtop tui-theme kitty ghostty)
   if [[ "$platform" == "arch" ]]; then
-    reloadable+=(kitty ghostty hyprland waybar dunst mako)
+    reloadable+=(hyprland waybar dunst mako)
   elif [[ "$platform" == "macos" ]]; then
     reloadable+=(sketchybar)
   fi
