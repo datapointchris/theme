@@ -3,19 +3,14 @@
 # Generated from theme.yml
 # Author: Maxim Kim (https://github.com/vim/colorschemes)
 
+# Hyprland's border on the other desk: 2px, solid, the accent when focused
 options=(
   style=round
-  width=8.0
+  width=2.0
   hidpi=on
 
-  # Active window - use UI accent color
   active_color=0xff83a598
-
-  # Inactive windows - use UI border color
   inactive_color=0xff504945
-
-  # Glow effect using accent color
-  active_color='glow(0xff83a598)'
 
   blacklist="System Settings|System Information|QuickTime Player"
 )

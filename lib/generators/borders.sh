@@ -42,19 +42,14 @@ generate() {
 # Generated from theme.yml
 # Author: ${THEME_AUTHOR}
 
+# Hyprland's border on the other desk: 2px, solid, the accent when focused
 options=(
   style=round
-  width=8.0
+  width=2.0
   hidpi=on
 
-  # Active window - use UI accent color
   active_color=$(hex_to_argb "$UI_ACCENT")
-
-  # Inactive windows - use UI border color
   inactive_color=$(hex_to_argb "$UI_BORDER")
-
-  # Glow effect using accent color
-  active_color='glow($(hex_to_argb "$UI_ACCENT"))'
 
   blacklist="System Settings|System Information|QuickTime Player"
 )

@@ -3,19 +3,14 @@
 # Generated from theme.yml
 # Author: EdenEast
 
+# Hyprland's border on the other desk: 2px, solid, the accent when focused
 options=(
   style=round
-  width=8.0
+  width=2.0
   hidpi=on
 
-  # Active window - use UI accent color
   active_color=0xff5a93aa
-
-  # Inactive windows - use UI border color
   inactive_color=0xff2d4f56
-
-  # Glow effect using accent color
-  active_color='glow(0xff5a93aa)'
 
   blacklist="System Settings|System Information|QuickTime Player"
 )
