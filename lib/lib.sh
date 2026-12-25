@@ -559,12 +559,13 @@ apply_btop() {
 
   install_themed_artifact "$lib_path/btop.theme" "$btop_theme_dir" "$theme.theme" "current.theme" || return 1
 
-  # Update btop config to use current theme
+  # A btop that has never run has no config yet. One line is enough, because btop
+  # fills in every default and writes the whole file back at exit.
   local btop_config="$HOME/.config/btop/btop.conf"
-  if [[ -f "$btop_config" ]]; then
-    if grep -q "^color_theme" "$btop_config"; then
-      sed -i 's|^color_theme.*|color_theme = "current"|' "$btop_config"
-    fi
+  if [[ -f "$btop_config" ]] && grep -q "^color_theme" "$btop_config"; then
+    sed -i 's|^color_theme.*|color_theme = "current"|' "$btop_config"
+  else
+    echo 'color_theme = "current"' >>"$btop_config"
   fi
 
   return 0
