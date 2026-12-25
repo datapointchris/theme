@@ -41,6 +41,7 @@ declare -A GENERATOR_OUTPUT=(
   ["hyprland"]="hyprland.lua"
   ["hyprlock"]="hyprlock.conf"
   ["waybar"]="waybar.css"
+  ["sketchybar"]="sketchybar-colors.sh"
   ["rofi"]="rofi.rasi"
   ["dunst"]="dunst.conf"
   ["mako"]="mako.conf"

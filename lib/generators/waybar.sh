@@ -12,6 +12,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../theme.sh"
 source "$SCRIPT_DIR/../contrast.sh"
+source "$SCRIPT_DIR/../bar-pill-colors.sh"
 
 if [[ $# -lt 1 ]]; then
   echo "Usage: $0 <theme.yml> [output-file]"
@@ -32,33 +33,7 @@ DIAG_OK="${EXTENDED_DIAGNOSTIC_OK:-$BASE0B}"
 UI_BORDER="${EXTENDED_UI_BORDER:-$SPECIAL_BORDER}"
 
 # Every waybar module is a pill on bg-highlight with fg or an accent as its text.
-# base02 is tuned as a selection under the theme's text, not under its accents,
-# and some palettes put it near mid-grey, where no saturated red reaches 4.5:1.
-# So the pill keeps base02 up to 1.45:1 over bg, the median across the themes,
-# and is blended toward bg beyond it. Each color drawn on it is then solved.
-PILL="$(band "$BASE02" "$SPECIAL_BG" 1.45 1)"
-
-# Starts from whichever variant already reads higher on the pill, so the push
-# toward white is the smallest the palette allows.
-pill_text() {
-  local start="$1" other
-  for other in "${@:2}"; do
-    if awk -v a="$(contrast_ratio "$other" "$PILL")" -v b="$(contrast_ratio "$start" "$PILL")" 'BEGIN { exit !(a > b) }'; then
-      start="$other"
-    fi
-  done
-  legible "$start" "$PILL"
-}
-
-PILL_FG="$(pill_text "$SPECIAL_FG")"
-PILL_FG_DARK="$(pill_text "$BASE04")"
-PILL_RED="$(pill_text "$ANSI_RED" "$ANSI_BRIGHT_RED")"
-PILL_GREEN="$(pill_text "$ANSI_GREEN" "$ANSI_BRIGHT_GREEN")"
-PILL_YELLOW="$(pill_text "$ANSI_YELLOW" "$ANSI_BRIGHT_YELLOW")"
-PILL_BLUE="$(pill_text "$ANSI_BLUE" "$ANSI_BRIGHT_BLUE")"
-PILL_MAGENTA="$(pill_text "$ANSI_MAGENTA" "$ANSI_BRIGHT_MAGENTA")"
-PILL_CYAN="$(pill_text "$ANSI_CYAN" "$ANSI_BRIGHT_CYAN")"
-PILL_ORANGE="$(pill_text "$BASE09")"
+eval "$(bar_pill_colors)"
 
 generate() {
   cat <<EOF

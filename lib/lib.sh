@@ -54,6 +54,7 @@ THEME_APP_ARTIFACTS=(
   "hyprlock.conf:Hyprlock"
   "hyprland-picker.css:HyprlandPicker"
   "waybar.css:Waybar"
+  "sketchybar-colors.sh:SketchyBar"
   "walker.css:Walker"
   "swayosd.css:SwayOSD"
   "rofi.rasi:Rofi"
@@ -74,6 +75,7 @@ THEME_APPLY_STEPS=(
   "ghostty:macos,arch"
   "kitty:macos,arch"
   "borders:macos"
+  "sketchybar:macos"
   "tmux:all"
   "btop:all"
   "abtop:all"
@@ -601,6 +603,19 @@ apply_tui_theme() {
   local config_home="${XDG_CONFIG_HOME:-}"
   [[ $config_home == /* ]] || config_home="$HOME/.config"
   install_themed_artifact "$lib_path/tui-theme.json" "$config_home/tui-theme" "$theme.json" "current.json"
+}
+
+# Apply SketchyBar colors (macOS). sketchybarrc and each plugin source the pointer.
+apply_sketchybar() {
+  local theme="$1"
+  local lib_path
+  lib_path=$(get_library_path "$theme")
+
+  if [[ -z "$lib_path" ]] || [[ ! -f "$lib_path/sketchybar-colors.sh" ]]; then
+    return 1
+  fi
+
+  install_themed_artifact "$lib_path/sketchybar-colors.sh" "$HOME/.config/sketchybar/themes" "$theme.sh" "current.sh"
 }
 
 # Apply JankyBorders theme (macOS)
@@ -2376,6 +2391,12 @@ reload_waybar() {
   return 1
 }
 
+# sketchybarrc reads the colors only as it runs, so the bar runs it again.
+reload_sketchybar() {
+  pgrep -x sketchybar &>/dev/null || return 1
+  sketchybar --reload
+}
+
 reload_dunst() {
   if command -v killall &>/dev/null; then
     killall dunst 2>/dev/null || true
@@ -2432,6 +2453,8 @@ reload_apps() {
   local reloadable=(tmux btop abtop tui-theme)
   if [[ "$platform" == "arch" ]]; then
     reloadable+=(kitty ghostty hyprland waybar dunst mako)
+  elif [[ "$platform" == "macos" ]]; then
+    reloadable+=(sketchybar)
   fi
 
   # A reload returns 1 when its app is not running, which errexit would turn
