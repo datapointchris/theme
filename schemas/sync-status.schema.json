@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/datapointchris/theme/schemas/sync-status.schema.json",
+  "title": "Whether this machine syncs its theme history",
+  "description": "What `theme sync status --json` prints, read from sync-state.json with no network. `theme sync init` writes that file, so a machine where it has never run reads initialized false.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "initialized", "enabled", "development", "gist_id", "last_sync"],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "The version of this shape."
+    },
+    "initialized": {
+      "type": "boolean",
+      "description": "Whether `theme sync init` has run here."
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Whether each action pushes and pulls the history. False in a development checkout, whatever the state file says."
+    },
+    "development": {
+      "type": "boolean",
+      "description": "Whether THEME_ENV is development, which turns sync off."
+    },
+    "gist_id": {
+      "type": ["string", "null"],
+      "description": "The gist that holds every machine's history."
+    },
+    "last_sync": {
+      "type": ["string", "null"],
+      "description": "When this machine last synced, as the state file records it."
+    }
+  }
+}

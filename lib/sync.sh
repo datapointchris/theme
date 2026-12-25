@@ -367,7 +367,33 @@ sync_push() {
   echo "✓ Pushed to remote"
 }
 
+# What `theme sync status --json` prints, as schemas/sync-status.schema.json
+# describes. It reads the state file and reaches no network.
+sync_status_json() {
+  local development=false state='{}'
+  [[ "${THEME_ENV:-}" == "development" ]] && development=true
+  [[ -f "$THEME_SYNC_STATE_FILE" ]] && state=$(cat "$THEME_SYNC_STATE_FILE")
+  jq -n --argjson development "$development" --argjson initialized "$([[ -f "$THEME_SYNC_STATE_FILE" ]] && echo true || echo false)" \
+    --argjson state "$state" \
+    '{schema_version: 1, initialized: $initialized,
+      enabled: ($initialized and ($development | not) and ($state.enabled == true)),
+      development: $development, gist_id: ($state.gist_id // null), last_sync: ($state.last_sync // null)}'
+}
+
 sync_status() {
+  case "${1:-}" in
+    "") ;;
+    --json)
+      sync_status_json
+      return
+      ;;
+    *)
+      echo "Error: theme sync status: unknown option: $1" >&2
+      echo "Usage: theme sync status [--json]" >&2
+      return 2
+      ;;
+  esac
+
   echo ""
   echo "Theme Sync Status"
   echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

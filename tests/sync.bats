@@ -165,3 +165,17 @@ EOF
   assert_line --index 0 --partial '"theme":"kanagawa"'
   assert_line --index 1 --partial '"theme":"gruvbox"'
 }
+
+@test "sync status --json reads the state file, and reads uninitialized without one" {
+  run sync_status --json
+  assert_success
+  assert_equal "$(jq -c '[.initialized, .enabled, .gist_id]' <<<"$output")" '[false,false,null]'
+
+  mkdir -p "$(dirname "$THEME_SYNC_STATE_FILE")"
+  printf '{"enabled": true, "gist_id": "fixture"}\n' >"$THEME_SYNC_STATE_FILE"
+  run sync_status --json
+  assert_equal "$(jq -c '[.initialized, .enabled, .gist_id]' <<<"$output")" '[true,true,"fixture"]'
+  jq -e --slurpfile schema "$THEME_ROOT/schemas/sync-status.schema.json" \
+    '(keys | sort) == ($schema[0].required | sort)' <<<"$output" >/dev/null \
+    || fail "printed keys differ from the schema's required keys: $output"
+}

@@ -481,7 +481,35 @@ _schedule_explain_quiet() {
   fi
 }
 
+# What `theme schedule status --json` prints, as schemas/schedule-status.schema.json
+# describes. It reads the timer and the last check's record, and decides nothing.
+schedule_status_json() {
+  local supervisor on=false last_check=null
+  supervisor=$(schedule_supervisor)
+  [[ -n "$supervisor" ]] && schedule_is_on && on=true
+  if [[ -f "$THEME_SCHEDULE_STATE_FILE" ]]; then
+    last_check=$(jq -c '{at: .ts, outcome, detail}' "$THEME_SCHEDULE_STATE_FILE")
+  fi
+  jq -n --arg supervisor "$supervisor" --argjson on "$on" \
+    --argjson check_minutes "$THEME_SCHEDULE_CHECK_MINUTES" --argjson last_check "$last_check" \
+    '{schema_version: 1, supervisor: (if $supervisor == "" then null else $supervisor end),
+      on: $on, check_minutes: $check_minutes, last_check: $last_check}'
+}
+
 schedule_status() {
+  case "${1:-}" in
+    "") ;;
+    --json)
+      schedule_status_json
+      return
+      ;;
+    *)
+      echo "Error: theme schedule status: unknown option: $1" >&2
+      echo "Usage: theme schedule status [--json]" >&2
+      return 2
+      ;;
+  esac
+
   echo ""
   echo "Theme Schedule"
   echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

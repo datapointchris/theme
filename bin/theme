@@ -382,6 +382,7 @@ Sync Management
 Commands
 --------
   status               Show sync status
+  status --json        The same as JSON, as schemas/sync-status.schema.json describes
   init                 Initialize sync (creates GitHub Gist)
   push                 Manual push to remote
   pull                 Manual pull from remote
@@ -407,6 +408,7 @@ Theme Schedule
 Commands
 --------
   status               Show whether the schedule is on and when the next change is due
+  status --json        Whether it is on, and its last check, as schemas/schedule-status.schema.json describes
   on                   Install the timer: systemd on Linux, launchd on macOS
   off                  Remove the timer
   run                  Check once, and change the theme if its turn is due (the timer runs this)
@@ -1517,6 +1519,7 @@ refuse_unread_arguments() {
   case "${screen:+$screen }$command" in
     # Free text, or a parser of its own that refuses what it does not know.
     like | dislike | note | reject | list | current) return 0 ;;
+    "schedule status" | "sync status") return 0 ;;
     "background like" | "background dislike" | "background reject") return 0 ;;
     "background mode set") return 0 ;;
     apply | info | unreject | "opacity set") reads=1 ;;
@@ -2167,7 +2170,7 @@ main() {
           sync_init
           ;;
         status)
-          sync_status
+          sync_status "${@:3}"
           ;;
         push)
           if ! sync_push; then
@@ -2201,7 +2204,7 @@ main() {
           show_help schedule
           ;;
         status)
-          schedule_status
+          schedule_status "${@:3}"
           ;;
         on)
           schedule_on

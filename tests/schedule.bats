@@ -84,3 +84,14 @@ EOF
   run pipeline "schedule_decide $due | cut -f1"
   assert_output "due"
 }
+
+@test "schedule status --json prints the schema's keys, with the last check schedule.json holds" {
+  mkdir -p "$(dirname "$THEME_SCHEDULE_STATE_FILE")"
+  printf '{"ts":"2026-01-01T07:05:00Z","outcome":"waiting","detail":"next change due"}\n' >"$THEME_SCHEDULE_STATE_FILE"
+  run schedule_status --json
+  assert_success
+  assert_equal "$(jq -r .last_check.outcome <<<"$output")" "waiting"
+  jq -e --slurpfile schema "$THEME_ROOT/schemas/schedule-status.schema.json" \
+    '(keys | sort) == ($schema[0].required | sort)' <<<"$output" >/dev/null \
+    || fail "printed keys differ from the schema's required keys: $output"
+}
