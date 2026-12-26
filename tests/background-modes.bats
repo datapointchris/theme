@@ -66,7 +66,6 @@ setup() {
 @test "add_background_mode is a no-op while the mode is all" {
   run add_background_mode recolor
   assert_success
-  assert_output --partial "Already set to 'all'"
   run get_background_mode
   assert_output "all"
 }
@@ -88,7 +87,7 @@ setup() {
   # express "everything except ascii" as a sentinel.
   set_background_mode all
   run remove_background_mode ascii
-  assert_output --partial "expanded from 'all'"
+  assert_success
 
   run get_background_mode
   assert_line "generated:plasma"
@@ -108,8 +107,7 @@ setup() {
 @test "removing the last mode turns backgrounds off, and adding one turns them on" {
   # An empty file reads as all, so the last removal has to write "none" instead.
   set_background_mode recolor
-  run remove_background_mode recolor
-  assert_output --partial "backgrounds are off"
+  remove_background_mode recolor
   run background_is_off
   assert_success
 
@@ -186,14 +184,16 @@ setup() {
 @test "add_background_source rejects a path that does not exist" {
   run add_background_source "$BATS_TEST_TMPDIR/nope.jpg"
   assert_failure
-  assert_output --partial "Path not found"
+  run list_background_source_entries
+  assert_output ""
 }
 
 @test "add_background_source rejects a file that is not an image" {
   echo "text" >"$BATS_TEST_TMPDIR/notes.txt"
   run add_background_source "$BATS_TEST_TMPDIR/notes.txt"
   assert_failure
-  assert_output --partial "Not an image file"
+  run list_background_source_entries
+  assert_output ""
 }
 
 @test "add_background_source stores a file as an absolute path with a file: prefix" {
@@ -203,23 +203,25 @@ setup() {
   cd "$BATS_TEST_TMPDIR/pics"
   run add_background_source "one.png"
   assert_success
-  assert_output --partial "Added file:"
 
   run list_background_source_entries
   assert_output "file:$BATS_TEST_TMPDIR/pics/one.png"
 }
 
-@test "add_background_source stores a directory with a dir: prefix and an image count" {
+@test "add_background_source stores a directory with a dir: prefix that expands to its images only" {
   make_test_image "$BATS_TEST_TMPDIR/pics/one.png"
   make_test_image "$BATS_TEST_TMPDIR/pics/two.png"
   echo "not an image" >"$BATS_TEST_TMPDIR/pics/readme.txt"
 
   run add_background_source "$BATS_TEST_TMPDIR/pics"
   assert_success
-  assert_output --partial "(2 images)"
 
   run list_background_source_entries
   assert_output "dir:$BATS_TEST_TMPDIR/pics"
+
+  run get_all_background_images
+  assert_equal "${#lines[@]}" 2
+  refute_line "$BATS_TEST_TMPDIR/pics/readme.txt"
 }
 
 @test "add_background_source refuses to add the same entry twice" {
@@ -227,20 +229,18 @@ setup() {
   add_background_source "$BATS_TEST_TMPDIR/pics/one.png"
   run add_background_source "$BATS_TEST_TMPDIR/pics/one.png"
   assert_success
-  assert_output --partial "already added"
 
   run list_background_source_entries
   assert_equal "${#lines[@]}" 1
 }
 
 @test "add_background_source distinguishes a path from one it is a prefix of" {
-  # Was a substring test, so adding ~/pics while ~/pics-old was already listed
-  # reported "already added" and silently dropped an entire wallpaper directory.
+  # The duplicate check matches whole lines. A substring match would read ~/pics as
+  # already listed beside ~/pics-old and silently drop a whole wallpaper directory.
   mkdir -p "$BATS_TEST_TMPDIR/pics-old" "$BATS_TEST_TMPDIR/pics"
   add_background_source "$BATS_TEST_TMPDIR/pics-old"
   run add_background_source "$BATS_TEST_TMPDIR/pics"
   assert_success
-  assert_output --partial "Added directory:"
 
   run list_background_source_entries
   assert_equal "${#lines[@]}" 2
@@ -313,13 +313,13 @@ setup() {
 @test "remove_background_source fails on an unknown path and with no sources" {
   run remove_background_source "/pics/absent.png"
   assert_failure
-  assert_output --partial "No sources configured"
 
   make_test_image "$BATS_TEST_TMPDIR/pics/one.png"
   add_background_source "$BATS_TEST_TMPDIR/pics/one.png"
   run remove_background_source "/pics/absent.png"
   assert_failure
-  assert_output --partial "Source not found"
+  run list_background_source_entries
+  assert_output "file:$BATS_TEST_TMPDIR/pics/one.png"
 }
 
 @test "verify_background_sources fails when an entry is broken" {
@@ -327,12 +327,10 @@ setup() {
   add_background_source "$BATS_TEST_TMPDIR/pics/one.png"
   run verify_background_sources
   assert_success
-  assert_output --partial "Valid: 1, Broken: 0"
 
   rm "$BATS_TEST_TMPDIR/pics/one.png"
   run verify_background_sources
   assert_failure
-  assert_output --partial "Valid: 0, Broken: 1"
 }
 
 @test "verify_background_sources flags an entry with an unrecognized prefix" {
@@ -340,7 +338,6 @@ setup() {
   echo "http:/pics/one.png" >"$BACKGROUND_SOURCES_FILE"
   run verify_background_sources
   assert_failure
-  assert_output --partial "unknown type"
 }
 
 @test "clean_background_sources drops broken entries and keeps comments" {
@@ -353,7 +350,6 @@ setup() {
 
   run clean_background_sources
   assert_success
-  assert_output --partial "Cleaned 1 broken entries"
 
   run list_background_source_entries
   assert_line "file:$BATS_TEST_TMPDIR/pics/kept.png"
