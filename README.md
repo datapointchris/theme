@@ -4,7 +4,7 @@ Unified theme management for terminal and desktop applications. Apply consistent
 
 ## Features
 
-- **20+ themes** including Gruvbox, Rose Pine, Kanagawa, Nordic, Flexoki, and more
+- **A library of themes** including Gruvbox, Rose Pine, Kanagawa, Nordic, Flexoki, and more; `theme list` prints every one
 - **Cross-platform**: macOS, Linux (Arch/Hyprland), WSL
 - **Themed backgrounds**: generated or recolored wallpapers that follow the active theme
 - **Opacity control**: adjust terminal transparency across apps from one command

@@ -65,8 +65,8 @@ generator_script() {
 }
 
 # Every distinct filename across every theme directory, and how many themes carry
-# it. Built with globs rather than `find -exec basename` — 25 themes times 24
-# artifacts is 600 process spawns, which was most of this file's runtime.
+# it. Built with globs rather than `find -exec basename`, which spawns one process
+# per theme per artifact and was most of this file's runtime.
 count_theme_artifacts() {
   ARTIFACT_COUNT=()
   # Files only, which leaves out neovim/ — a directory, and the one artifact
