@@ -8,10 +8,3 @@ CHANGELOG.md
 analysis/experiments/canonical-comparison-results.md
 analysis/experiments/canonical-ml-experiment.md
 analysis/experiments/neovim-comparison-results.md
-
-# Auto-generated noise directories (gitignored)
-debug/**
-file-history/**
-plans/**
-shell-snapshots/**
-sessions/**
