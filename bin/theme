@@ -307,11 +307,11 @@ About Sources
 
 Examples
 --------
-  theme background source list
-  theme background source add ~/Pictures/wallpapers
-  theme background source add ~/photo.jpg
-  theme background source remove ~/photo.jpg
-  theme background source verify
+  theme background source list                       # List what recolor reads
+  theme background source add ~/Pictures/wallpapers  # Recolor a whole folder
+  theme background source add ~/photo.jpg            # Recolor from one photo
+  theme background source remove ~/photo.jpg         # Stop using that photo
+  theme background source verify                     # Find paths that are gone
 EOF
 }
 
