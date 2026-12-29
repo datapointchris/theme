@@ -211,8 +211,8 @@ $x/config/theme/background-mode"
   set_current_theme beta-light
   run list_themes_with_status
   assert_success
-  assert_line "● Beta Light (Neovim Plugin) (current)"
-  assert_line "  Alpha Dark (Generated)"
+  assert_line "● beta-light   Beta Light (Neovim Plugin) (current)"
+  assert_line "  alpha-dark   Alpha Dark (Generated)"
 }
 
 @test "every theme directory in the repo has a theme.yml" {

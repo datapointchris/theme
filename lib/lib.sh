@@ -283,18 +283,39 @@ get_theme_display_info() {
   echo "${row#*$'\x1f'}"
 }
 
+# Prints one row of a theme listing: the marker, the id padded to width, then
+# the label. The id leads because it is what `theme apply` takes, and the label
+# carries a kind suffix that no lookup accepts.
+# Usage: theme_listing_row <marker> <id> <label> <width>
+theme_listing_row() {
+  printf '%s %-*s  %s\n' "$1" "$4" "$2" "$3"
+}
+
+# Prints the length of the longest id among the arguments.
+theme_id_width() {
+  local id width=0
+  for id in "$@"; do
+    ((${#id} > width)) && width=${#id}
+  done
+  echo "$width"
+}
+
 list_themes_with_status() {
   local current
   current=$(get_current_theme 2>/dev/null || echo "")
 
+  local ids=() width
+  mapfile -t ids < <(list_themes)
+  width=$(theme_id_width "${ids[@]}")
+
   local theme display_info
   while IFS=$'\x1f' read -r theme display_info; do
     if [[ "$theme" == "$current" ]]; then
-      echo "● $display_info (current)"
+      theme_listing_row "●" "$theme" "$display_info (current)" "$width"
     else
-      echo "  $display_info"
+      theme_listing_row " " "$theme" "$display_info" "$width"
     fi
-  done < <(list_themes | theme_display_rows)
+  done < <(printf '%s\n' "${ids[@]}" | theme_display_rows)
 }
 
 count_themes() {

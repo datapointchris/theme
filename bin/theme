@@ -633,7 +633,8 @@ show_list() {
   local current
   current=$(get_current_theme 2>/dev/null || echo "")
 
-  local id display marker
+  local id display marker width
+  width=$(theme_id_width "${ids[@]}")
   while IFS=$'\x1f' read -r id display; do
     if [[ "$id" == "$current" ]]; then
       marker="●"
@@ -641,7 +642,7 @@ show_list() {
     else
       marker=" "
     fi
-    echo "$marker $display"
+    theme_listing_row "$marker" "$id" "$display" "$width"
 
     # The same slice _render_theme_history takes in jq, so one record reads the
     # same date here as under `theme info`. The first ten characters of an ISO
@@ -655,7 +656,7 @@ show_list() {
   if [[ "$status" == "rejected" ]]; then
     echo "Restore with: theme unreject"
   else
-    echo "Apply with: theme apply <theme>"
+    echo "Apply one by its id: theme apply <theme>"
   fi
 
   # On stderr, so a narrowed read is visible to a person and absent from a
