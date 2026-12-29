@@ -2193,7 +2193,9 @@ main() {
           sync_on
           ;;
         *)
+          echo "Unknown sync command: ${2:-}" >&2
           echo "Usage: theme sync <init|status|push|pull|on|off>" >&2
+          echo "Every sync command: theme sync --help" >&2
           exit 2
           ;;
       esac
@@ -2216,7 +2218,9 @@ main() {
           schedule_run
           ;;
         *)
+          echo "Unknown schedule command: ${2:-}" >&2
           echo "Usage: theme schedule <status|on|off|run>" >&2
+          echo "Every schedule command: theme schedule --help" >&2
           exit 2
           ;;
       esac
