@@ -1028,6 +1028,12 @@ get_current_opacity() {
   echo "$opacity"
 }
 
+# Prints a stored opacity fraction (0.85) on the 0-100 scale `opacity set`
+# takes (85%), so every opacity command prints the value one way.
+format_opacity_percent() {
+  awk -v fraction="$1" 'BEGIN { printf "%d%%", int(fraction * 100 + 0.5) }'
+}
+
 # Change opacity by delta (e.g., 0.05 or -0.05)
 change_opacity() {
   local delta="$1"
@@ -1053,7 +1059,7 @@ change_opacity() {
   set_tmux_opacity "$new_opacity" && applied+=("tmux")
   set_waybar_opacity "$new_opacity" && applied+=("waybar")
 
-  echo "$current → $new_opacity (${applied[*]})"
+  echo "$(format_opacity_percent "$current") → $(format_opacity_percent "$new_opacity") (${applied[*]})"
 }
 
 # Set opacity to an absolute value (0-100). Returns 2, a usage error, for any
@@ -1083,7 +1089,7 @@ set_opacity() {
   set_tmux_opacity "$new_opacity" && applied+=("tmux")
   set_waybar_opacity "$new_opacity" && applied+=("waybar")
 
-  echo "$current → $new_opacity (${applied[*]})"
+  echo "$(format_opacity_percent "$current") → $(format_opacity_percent "$new_opacity") (${applied[*]})"
 }
 
 # Background cache directory

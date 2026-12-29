@@ -1694,7 +1694,7 @@ main() {
           show_help opacity
           ;;
         current)
-          echo "Background opacity: $(get_current_opacity)"
+          echo "Opacity: $(format_opacity_percent "$(get_current_opacity)")"
           ;;
         up)
           if result=$(change_opacity 0.05); then
