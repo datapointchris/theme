@@ -23,7 +23,13 @@ source "$THEME_LIB_DIR/generated-file-markers.sh"
 THEME_LIVE_DIR="$THEME_STATE_HOME"
 
 THEME_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}/theme"
-THEME_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/theme"
+
+# The base that every app config path an apply writes is built from. A relative
+# XDG_CONFIG_HOME is ignored, as the XDG Base Directory spec asks. The tui-theme
+# reader ignores one too, so the install and the reader name the same file.
+USER_CONFIG_HOME="${XDG_CONFIG_HOME:-}"
+[[ $USER_CONFIG_HOME == /* ]] || USER_CONFIG_HOME="$HOME/.config"
+THEME_CONFIG_HOME="$USER_CONFIG_HOME/theme"
 
 # Configuration - themes/ is the single source of truth
 THEMES_DIR="$THEME_APP_DIR/themes"
@@ -425,7 +431,7 @@ tty_writable() {
 # turn this check into "always fine".
 neovim_colorscheme_available() {
   local name="$1"
-  local config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+  local config_home="$USER_CONFIG_HOME"
   local data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 
   local candidate
@@ -496,7 +502,7 @@ apply_ghostty() {
     return 1
   fi
 
-  local ghostty_theme_dir="$HOME/.config/ghostty/themes"
+  local ghostty_theme_dir="$USER_CONFIG_HOME/ghostty/themes"
 
   install_themed_artifact "$lib_path/ghostty.conf" "$ghostty_theme_dir" "$theme.conf" "current.conf" || return 1
 
@@ -518,7 +524,7 @@ apply_kitty() {
     return 1
   fi
 
-  local kitty_theme_dir="$HOME/.config/kitty/themes"
+  local kitty_theme_dir="$USER_CONFIG_HOME/kitty/themes"
 
   # `current-theme.conf` is kitty's own convention — its theme kitten writes
   # exactly that path — so the pointer keeps kitty's spelling rather than ours.
@@ -538,7 +544,7 @@ apply_tmux() {
     return 1
   fi
 
-  local tmux_theme_dir="$HOME/.config/tmux/themes"
+  local tmux_theme_dir="$USER_CONFIG_HOME/tmux/themes"
 
   install_themed_artifact "$lib_path/tmux.conf" "$tmux_theme_dir" "$theme.conf" "current.conf" || return 1
 
@@ -555,13 +561,13 @@ apply_btop() {
     return 1
   fi
 
-  local btop_theme_dir="$HOME/.config/btop/themes"
+  local btop_theme_dir="$USER_CONFIG_HOME/btop/themes"
 
   install_themed_artifact "$lib_path/btop.theme" "$btop_theme_dir" "$theme.theme" "current.theme" || return 1
 
   # A btop that has never run has no config yet. One line is enough, because btop
   # fills in every default and writes the whole file back at exit.
-  local btop_config="$HOME/.config/btop/btop.conf"
+  local btop_config="$USER_CONFIG_HOME/btop/btop.conf"
   if [[ -f "$btop_config" ]] && grep -q "^color_theme" "$btop_config"; then
     sed -i 's|^color_theme.*|color_theme = "current"|' "$btop_config"
   else
@@ -582,7 +588,7 @@ apply_abtop() {
     return 1
   fi
 
-  local abtop_theme_dir="${XDG_CONFIG_HOME:-$HOME/.config}/abtop/themes"
+  local abtop_theme_dir="$USER_CONFIG_HOME/abtop/themes"
   install_themed_artifact "$lib_path/abtop.theme" "$abtop_theme_dir" "$theme.theme" "current.theme"
 }
 
@@ -599,11 +605,7 @@ apply_tui_theme() {
     return 1
   fi
 
-  # The reader ignores a relative XDG_CONFIG_HOME, as the XDG spec asks, so the
-  # install does too, or the two would name different files.
-  local config_home="${XDG_CONFIG_HOME:-}"
-  [[ $config_home == /* ]] || config_home="$HOME/.config"
-  install_themed_artifact "$lib_path/tui-theme.json" "$config_home/tui-theme" "$theme.json" "current.json"
+  install_themed_artifact "$lib_path/tui-theme.json" "$USER_CONFIG_HOME/tui-theme" "$theme.json" "current.json"
 }
 
 # Apply SketchyBar colors (macOS). sketchybarrc and each plugin source the pointer.
@@ -616,7 +618,7 @@ apply_sketchybar() {
     return 1
   fi
 
-  install_themed_artifact "$lib_path/sketchybar-colors.sh" "$HOME/.config/sketchybar/themes" "$theme.sh" "current.sh"
+  install_themed_artifact "$lib_path/sketchybar-colors.sh" "$USER_CONFIG_HOME/sketchybar/themes" "$theme.sh" "current.sh"
 }
 
 # Apply JankyBorders theme (macOS)
@@ -629,7 +631,7 @@ apply_borders() {
     return 1
   fi
 
-  local borders_theme_dir="$HOME/.config/borders/themes"
+  local borders_theme_dir="$USER_CONFIG_HOME/borders/themes"
 
   install_themed_artifact "$lib_path/bordersrc" "$borders_theme_dir" "$theme" "current" || return 1
   chmod +x "$borders_theme_dir/$theme"
@@ -638,7 +640,7 @@ apply_borders() {
   if pgrep -x "borders" &>/dev/null; then
     pkill -x "borders" 2>/dev/null || true
     sleep 0.5
-    "$HOME/.config/borders/bordersrc" >/dev/null 2>&1 &
+    "$USER_CONFIG_HOME/borders/bordersrc" >/dev/null 2>&1 &
     disown
   fi
 
@@ -656,7 +658,7 @@ apply_yazi() {
     return 1
   fi
 
-  local yazi_dir="$HOME/.config/yazi"
+  local yazi_dir="$USER_CONFIG_HOME/yazi"
   local flavors_dir="$yazi_dir/flavors"
 
   # A flavor is a directory rather than a file, so this is the one case
@@ -765,7 +767,7 @@ apply_sioyek() {
     return 1
   fi
 
-  local sioyek_config_dir="$HOME/.config/sioyek"
+  local sioyek_config_dir="$USER_CONFIG_HOME/sioyek"
   local target="$sioyek_config_dir/prefs_user.config"
   mkdir -p "$sioyek_config_dir"
 
@@ -807,7 +809,7 @@ apply_bat() {
     return 1
   fi
 
-  local bat_themes_dir="$HOME/.config/bat/themes"
+  local bat_themes_dir="$USER_CONFIG_HOME/bat/themes"
 
   # bat registers a theme under its filename stem, and delta selects out of the
   # same cache by that stem — so `current.tmTheme` has to keep existing or delta
@@ -843,7 +845,7 @@ apply_delta() {
     return 1
   fi
 
-  local delta_config_dir="$HOME/.config/delta"
+  local delta_config_dir="$USER_CONFIG_HOME/delta"
 
   install_themed_artifact "$lib_path/delta.conf" "$delta_config_dir" "$theme.gitconfig" "current.gitconfig" || return 1
 
@@ -855,13 +857,13 @@ apply_delta() {
 #==============================================================================
 
 # Opacity config directories (separate from main config, included via config-file directive)
-GHOSTTY_OPACITY_DIR="$HOME/.config/ghostty/opacity"
+GHOSTTY_OPACITY_DIR="$USER_CONFIG_HOME/ghostty/opacity"
 GHOSTTY_OPACITY_FILE="$GHOSTTY_OPACITY_DIR/current.conf"
-KITTY_OPACITY_DIR="$HOME/.config/kitty/opacity"
+KITTY_OPACITY_DIR="$USER_CONFIG_HOME/kitty/opacity"
 KITTY_OPACITY_FILE="$KITTY_OPACITY_DIR/current.conf"
-WINDOWS_TERMINAL_OPACITY_FILE="$HOME/.config/windows-terminal/opacity.json"
-TMUX_OPACITY_FILE="$HOME/.config/tmux/opacity.conf"
-WAYBAR_OPACITY_DIR="$HOME/.config/waybar/opacity"
+WINDOWS_TERMINAL_OPACITY_FILE="$USER_CONFIG_HOME/windows-terminal/opacity.json"
+TMUX_OPACITY_FILE="$USER_CONFIG_HOME/tmux/opacity.conf"
+WAYBAR_OPACITY_DIR="$USER_CONFIG_HOME/waybar/opacity"
 WAYBAR_OPACITY_FILE="$WAYBAR_OPACITY_DIR/current.css"
 
 # Get current opacity from ghostty opacity config
@@ -1950,7 +1952,7 @@ apply_hyprland() {
     return 1
   fi
 
-  local hypr_theme_dir="$HOME/.config/hypr/themes"
+  local hypr_theme_dir="$USER_CONFIG_HOME/hypr/themes"
 
   install_themed_artifact "$lib_path/hyprland.lua" "$hypr_theme_dir" "$theme.lua" "current.lua" || return 1
 
@@ -1967,7 +1969,7 @@ apply_waybar() {
     return 1
   fi
 
-  local waybar_theme_dir="$HOME/.config/waybar/themes"
+  local waybar_theme_dir="$USER_CONFIG_HOME/waybar/themes"
 
   install_themed_artifact "$lib_path/waybar.css" "$waybar_theme_dir" "$theme.css" "current.css" || return 1
 
@@ -1984,7 +1986,7 @@ apply_hyprlock() {
     return 1
   fi
 
-  local hyprlock_theme_dir="$HOME/.config/hypr/themes"
+  local hyprlock_theme_dir="$USER_CONFIG_HOME/hypr/themes"
 
   # Suffixed, because hyprland and hyprlock share one themes directory and a bare
   # `<id>.conf` would collide with the window manager's.
@@ -2004,7 +2006,7 @@ apply_dunst() {
     return 1
   fi
 
-  local dunst_dropin_dir="$HOME/.config/dunst/dunstrc.d"
+  local dunst_dropin_dir="$USER_CONFIG_HOME/dunst/dunstrc.d"
   mkdir -p "$dunst_dropin_dir"
 
   cp "$lib_path/dunst.conf" "$dunst_dropin_dir/99-theme.conf"
@@ -2023,7 +2025,7 @@ apply_mako() {
     return 1
   fi
 
-  install_themed_artifact "$lib_path/mako.conf" "$HOME/.config/mako/themes" "$theme.conf" "current.conf"
+  install_themed_artifact "$lib_path/mako.conf" "$USER_CONFIG_HOME/mako/themes" "$theme.conf" "current.conf"
 }
 
 # Apply rofi theme (Arch)
@@ -2036,7 +2038,7 @@ apply_rofi() {
     return 1
   fi
 
-  local rofi_theme_dir="$HOME/.config/rofi/themes"
+  local rofi_theme_dir="$USER_CONFIG_HOME/rofi/themes"
 
   install_themed_artifact "$lib_path/rofi.rasi" "$rofi_theme_dir" "$theme.rasi" "current.rasi" || return 1
 

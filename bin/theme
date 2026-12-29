@@ -748,7 +748,7 @@ show_browsers() {
   fi
 
   # Show chromium status if chromium.theme exists
-  local chromium_theme_file="$HOME/.config/chromium/chromium.theme"
+  local chromium_theme_file="$USER_CONFIG_HOME/chromium/chromium.theme"
   if [[ -f "$chromium_theme_file" ]]; then
     echo ""
     echo "Chromium Theme:"
