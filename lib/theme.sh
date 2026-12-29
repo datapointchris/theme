@@ -6,8 +6,7 @@
 # `eval "$(load_colors ...)"`. Named, never assigned: `export` on its own leaves
 # a name unset, so `set -u` still catches a generator that runs without the
 # eval, while static analysis can see these are produced here for consumers
-# elsewhere — rather than reading them as typos of the lowercase locals below,
-# or as dead names in this file.
+# elsewhere, rather than reading them as dead names in this file.
 export \
   ANSI_BLACK \
   ANSI_BLUE \
@@ -135,86 +134,76 @@ load_theme() {
     return 1
   fi
 
+  # An extended key becomes a variable name in the caller's eval, so a key that
+  # is not a shell name is refused before anything is printed.
   local -A field=()
   local key value
   while IFS=$'\t' read -r key value; do
-    [[ -n "$key" ]] && field["$key"]="$value"
+    [[ -n "$key" ]] || continue
+    if [[ ! "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+      echo "Error: theme file key is not letters, digits and underscores: $key in $file" >&2
+      return 1
+    fi
+    field["$key"]="$value"
   done <<<"$raw"
 
-  # Metadata (from meta section)
-  echo "THEME_NAME=\"${field[THEME_NAME]}\""
-  echo "THEME_AUTHOR=\"${field[THEME_AUTHOR]}\""
-  echo "THEME_VARIANT=\"${field[THEME_VARIANT]}\""
-  echo "THEME_SOURCE=\"${field[THEME_SOURCE]}\""
-  echo "THEME_SLUG=\"${field[THEME_SLUG]}\""
-
-  # Base16 palette. Emitted before everything below, because the fallbacks are
-  # literal "$BASE08" strings that the caller's eval resolves in order.
-  local slot
-  for slot in BASE00 BASE01 BASE02 BASE03 BASE04 BASE05 BASE06 BASE07 \
-    BASE08 BASE09 BASE0A BASE0B BASE0C BASE0D BASE0E BASE0F; do
-    echo "$slot=\"${field[$slot]}\""
-  done
-
-  # ANSI colors (same structure as palette.yml)
-  local ansi_black ansi_red ansi_green ansi_yellow ansi_blue ansi_magenta ansi_cyan ansi_white
-  ansi_black="${field[ansi_black]}"
-  ansi_red="${field[ansi_red]}"
-  ansi_green="${field[ansi_green]}"
-  ansi_yellow="${field[ansi_yellow]}"
-  ansi_blue="${field[ansi_blue]}"
-  ansi_magenta="${field[ansi_magenta]}"
-  ansi_cyan="${field[ansi_cyan]}"
-  ansi_white="${field[ansi_white]}"
-
-  echo "ANSI_BLACK=\"${ansi_black:-\$BASE00}\""
-  echo "ANSI_RED=\"${ansi_red:-\$BASE08}\""
-  echo "ANSI_GREEN=\"${ansi_green:-\$BASE0B}\""
-  echo "ANSI_YELLOW=\"${ansi_yellow:-\$BASE0A}\""
-  echo "ANSI_BLUE=\"${ansi_blue:-\$BASE0D}\""
-  echo "ANSI_MAGENTA=\"${ansi_magenta:-\$BASE0E}\""
-  echo "ANSI_CYAN=\"${ansi_cyan:-\$BASE0C}\""
-  echo "ANSI_WHITE=\"${ansi_white:-\$BASE05}\""
-
-  # Bright ANSI colors
-  local bright_black bright_red bright_green bright_yellow bright_blue bright_magenta bright_cyan bright_white
-  bright_black="${field[bright_black]}"
-  bright_red="${field[bright_red]}"
-  bright_green="${field[bright_green]}"
-  bright_yellow="${field[bright_yellow]}"
-  bright_blue="${field[bright_blue]}"
-  bright_magenta="${field[bright_magenta]}"
-  bright_cyan="${field[bright_cyan]}"
-  bright_white="${field[bright_white]}"
-
-  echo "ANSI_BRIGHT_BLACK=\"${bright_black:-\$BASE03}\""
-  echo "ANSI_BRIGHT_RED=\"${bright_red:-\$BASE08}\""
-  echo "ANSI_BRIGHT_GREEN=\"${bright_green:-\$BASE0B}\""
-  echo "ANSI_BRIGHT_YELLOW=\"${bright_yellow:-\$BASE0A}\""
-  echo "ANSI_BRIGHT_BLUE=\"${bright_blue:-\$BASE0D}\""
-  echo "ANSI_BRIGHT_MAGENTA=\"${bright_magenta:-\$BASE0E}\""
-  echo "ANSI_BRIGHT_CYAN=\"${bright_cyan:-\$BASE0C}\""
-  echo "ANSI_BRIGHT_WHITE=\"${bright_white:-\$BASE07}\""
-
-  # Special colors (with fallbacks)
-  local bg fg cursor cursor_text sel_bg sel_fg border panel
-  bg="${field[bg]}"
-  fg="${field[fg]}"
-  cursor="${field[cursor]}"
-  cursor_text="${field[cursor_text]}"
-  sel_bg="${field[sel_bg]}"
-  sel_fg="${field[sel_fg]}"
-  border="${field[border]}"
-  panel="${field[panel]}"
-
-  echo "SPECIAL_BG=\"${bg:-\$BASE00}\""
-  echo "SPECIAL_FG=\"${fg:-\$BASE05}\""
-  echo "SPECIAL_CURSOR=\"${cursor:-\$BASE05}\""
-  echo "SPECIAL_CURSOR_TEXT=\"${cursor_text:-\$BASE00}\""
-  echo "SPECIAL_SELECTION_BG=\"${sel_bg:-\$BASE02}\""
-  echo "SPECIAL_SELECTION_FG=\"${sel_fg:-\$BASE05}\""
-  echo "SPECIAL_BORDER=\"${border:-\$BASE03}\""
-  echo "SPECIAL_PANEL=\"${panel:-\$BASE01}\""
+  # Each line: the variable, the field it reads, and the base16 slot it falls
+  # back to when that field is empty. Every value is printed with %q, so the
+  # caller's eval assigns theme.yml's text as data and never runs any of it.
+  local name read_from fallback
+  while read -r name read_from fallback; do
+    value="${field[$read_from]}"
+    if [[ -z "$value" && -n "$fallback" ]]; then
+      value="${field[$fallback]}"
+    fi
+    printf '%s=%q\n' "$name" "$value"
+  done <<'FIELDS'
+THEME_NAME THEME_NAME
+THEME_AUTHOR THEME_AUTHOR
+THEME_VARIANT THEME_VARIANT
+THEME_SOURCE THEME_SOURCE
+THEME_SLUG THEME_SLUG
+BASE00 BASE00
+BASE01 BASE01
+BASE02 BASE02
+BASE03 BASE03
+BASE04 BASE04
+BASE05 BASE05
+BASE06 BASE06
+BASE07 BASE07
+BASE08 BASE08
+BASE09 BASE09
+BASE0A BASE0A
+BASE0B BASE0B
+BASE0C BASE0C
+BASE0D BASE0D
+BASE0E BASE0E
+BASE0F BASE0F
+ANSI_BLACK ansi_black BASE00
+ANSI_RED ansi_red BASE08
+ANSI_GREEN ansi_green BASE0B
+ANSI_YELLOW ansi_yellow BASE0A
+ANSI_BLUE ansi_blue BASE0D
+ANSI_MAGENTA ansi_magenta BASE0E
+ANSI_CYAN ansi_cyan BASE0C
+ANSI_WHITE ansi_white BASE05
+ANSI_BRIGHT_BLACK bright_black BASE03
+ANSI_BRIGHT_RED bright_red BASE08
+ANSI_BRIGHT_GREEN bright_green BASE0B
+ANSI_BRIGHT_YELLOW bright_yellow BASE0A
+ANSI_BRIGHT_BLUE bright_blue BASE0D
+ANSI_BRIGHT_MAGENTA bright_magenta BASE0E
+ANSI_BRIGHT_CYAN bright_cyan BASE0C
+ANSI_BRIGHT_WHITE bright_white BASE07
+SPECIAL_BG bg BASE00
+SPECIAL_FG fg BASE05
+SPECIAL_CURSOR cursor BASE05
+SPECIAL_CURSOR_TEXT cursor_text BASE00
+SPECIAL_SELECTION_BG sel_bg BASE02
+SPECIAL_SELECTION_FG sel_fg BASE05
+SPECIAL_BORDER border BASE03
+SPECIAL_PANEL panel BASE01
+FIELDS
 
   # Extended colors, optional and read by name by individual generators. Already
   # upcased and prefixed by the yq pass above; sorted here only so the emitted
@@ -222,7 +211,7 @@ load_theme() {
   local extended_key
   while read -r extended_key; do
     [[ -n "$extended_key" ]] || continue
-    echo "${extended_key}=\"${field[$extended_key]}\""
+    printf '%s=%q\n' "$extended_key" "${field[$extended_key]}"
   done < <(printf '%s\n' "${!field[@]}" | grep '^EXTENDED_' | sort)
 }
 

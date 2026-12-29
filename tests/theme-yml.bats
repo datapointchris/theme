@@ -3,9 +3,8 @@
 #
 # lib/theme.sh is the only thing that reads theme.yml, and every generator
 # consumes what it emits via `eval "$(load_colors ...)"`. So this file asserts on
-# the variables after the eval, not on the text of the assignments: the fallbacks
-# are written as literal "$BASE08" strings that only become colours when the eval
-# runs, and a generator sees the resolved value.
+# the variables after the eval, not on the text of the assignments, because a
+# generator sees only the values the eval assigns.
 
 load "$HOME/.local/lib/bats-support/load.bash"
 load "$HOME/.local/lib/bats-assert/load.bash"
