@@ -31,12 +31,12 @@ Core:
 
 - `jq` — JSON processing
 - `yq` — YAML processing ([mikefarah/yq](https://github.com/mikefarah/yq), the Go implementation)
-- `fzf` — interactive theme picker
-- `gh` — GitHub CLI (for the sync feature)
 
 Optional:
 
-- `bat` — syntax-highlighted output in `theme log`
+- `fzf` — `theme choose`, and the pickers `theme info` and `theme unreject` open without a theme
+- `gh` — GitHub CLI, for `theme sync`
+- `bat` — syntax-highlighted output in `theme log`, and the syntax theme delta uses
 - `imagemagick` — the `plasma` and `lowpoly` backgrounds, through `convert`. The
   `recolor` and `lowpoly` backgrounds are also darkened with `magick`, and stay
   brighter without it
@@ -47,7 +47,8 @@ Optional:
 ## First run
 
 1. Install, as above, and make sure `~/.local/bin` is on your `PATH`.
-2. `theme verify` checks that the theme library and `yq` are in place, and
+2. `theme verify` checks that the theme library, `yq` and `jq` are in place.
+   It names each missing optional tool beside the commands it serves, and
    shows the current theme once one is applied.
 3. `theme choose` opens a picker with a live color preview. `theme list` then
    `theme apply <theme>` does the same without one. The apply writes each
@@ -86,7 +87,7 @@ With no theme applied, every field but `schema_version` is `null`, and it exits 
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Success. For `verify` and `schedule status`, nothing needs attention |
+| 0 | Success. For `verify`, every required tool is in place. For `schedule status`, nothing needs attention |
 | 1 | The command ran and failed |
 | 2 | Usage error: an unknown command, a bad option, or a missing argument |
 | 3 | `verify` found an error, or `schedule status` found a timer that is on but records no check |

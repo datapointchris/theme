@@ -1375,14 +1375,32 @@ verify_system() {
     errors=$((errors + 1))
   fi
 
-  # Check yq
-  if command -v yq &>/dev/null; then
-    echo "  yq: installed"
-  else
-    echo "  ERROR: yq not installed"
-    echo "    Install it with your package manager, for example: brew install yq"
-    errors=$((errors + 1))
-  fi
+  # Every command reads theme.yml through yq and the history through jq.
+  local tool
+  for tool in yq jq; do
+    if command -v "$tool" &>/dev/null; then
+      echo "  $tool: installed"
+    else
+      echo "  ERROR: $tool not installed"
+      echo "    Install it with your package manager, for example: brew install $tool"
+      errors=$((errors + 1))
+    fi
+  done
+
+  # Each of these stops only the commands named beside it.
+  local optional_missing=0 row
+  for row in \
+    "fzf|theme choose, and the theme info and theme unreject pickers" \
+    "gh|theme sync" \
+    "bat|colored theme log, and the delta theme"; do
+    tool="${row%%|*}"
+    if command -v "$tool" &>/dev/null; then
+      echo "  $tool: installed"
+    else
+      echo "  $tool: missing (${row#*|})"
+      optional_missing=$((optional_missing + 1))
+    fi
+  done
 
   # Check current theme
   local current
@@ -1411,12 +1429,14 @@ verify_system() {
   echo "  Platform: $platform"
 
   echo ""
-  if [[ $errors -eq 0 ]]; then
-    echo "System ready!"
-  else
+  if [[ $errors -gt 0 ]]; then
     echo "Found $errors error(s) above."
     # 3 is the check verbs' code for a problem only a person can fix.
     exit 3
+  elif [[ $optional_missing -gt 0 ]]; then
+    echo "Ready, except the commands named beside each missing tool."
+  else
+    echo "System ready!"
   fi
 }
 
