@@ -2511,7 +2511,7 @@ apply_theme() {
       echo "Available themes ($(count_themes)):"
       list_themes
       echo ""
-      echo "Pick one with a preview: theme change"
+      echo "Pick one with a preview: theme choose"
     } >&2
     exit 2
   fi
@@ -2874,7 +2874,7 @@ _render_theme_configs() {
 # (the log) -> Stats footer. The compact picker preview starts at the log
 # because the color swatch above already carries the About block in-palette.
 # Args: $1 theme id
-#       $2 format ("full" for 'theme current', "compact" for the change picker)
+#       $2 format ("full" for 'theme current', "compact" for the choose picker)
 display_theme_details() {
   with_history_read_once _render_theme_details "$1" "${2:-full}" | wrap_to_terminal_width
 }

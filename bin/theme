@@ -52,7 +52,7 @@ root_help_text() {
 Theme Management
 ================
 
-  Pick a theme with theme change, or let theme random hand you one. With
+  Pick a theme with theme choose, or let theme random hand you one. With
   theme schedule on, the random draw happens on a timer while you are here.
   Then judge what is on screen. like, dislike, note and reject act on the
   current theme, so each takes a message and never a theme name.
@@ -61,13 +61,13 @@ Theme Management
   it out of list, random and the picker until theme unreject. When only the
   wallpaper is wrong, theme background rotate keeps the theme.
 
-  Every command answers --help. change, and info and unreject without a
+  Every command answers --help. choose, and info and unreject without a
   theme, open a picker. Without a terminal, or with --no-input, they exit 2
   and name the command that takes the theme instead.
 
 Commands
 --------
-  change               Interactive theme picker with color preview
+  choose               Interactive theme picker with color preview
   current              Show currently active theme
   current show         Print the current theme from local state, with no sync (--json for JSON)
   list [--status S]    List themes; S is available, rejected or all (default available)
@@ -94,7 +94,7 @@ Subcommands
 
 Examples
 --------
-  theme change                         # Pick a theme with a preview
+  theme choose                         # Pick a theme with a preview
   theme like "great in the terminal"   # Record why the current theme works
   theme note "washed out at noon"      # Add a note without rating the theme
   theme reject "comments unreadable"   # Take the current theme out of rotation
@@ -787,7 +787,7 @@ require_interactive() {
   fi
 }
 
-change_theme() {
+choose_theme() {
   require_interactive "theme apply <theme>"
 
   if ! command -v fzf &>/dev/null; then
@@ -807,7 +807,7 @@ change_theme() {
   # Preview pane: the live ANSI color swatch (description + palette drawn in the
   # theme's own colors) followed by this theme's history log and stats footer.
   # A temp script lets the fzf subshell source the libs it needs for the stats.
-  local preview_script="/tmp/theme-change-preview-$$.sh"
+  local preview_script="/tmp/theme-choose-preview-$$.sh"
   cat >"$preview_script" <<PREVIEW_EOF
 #!/usr/bin/env bash
 set -euo pipefail
@@ -1347,7 +1347,7 @@ PREVIEW_EOF
       echo "Available themes ($(count_themes)):"
       list_themes
       echo ""
-      echo "Pick one with a preview: theme change"
+      echo "Pick one with a preview: theme choose"
     } >&2
     exit 1
   fi
@@ -1592,8 +1592,8 @@ main() {
   refuse_unread_arguments "$@"
 
   case "${1:-}" in
-    change)
-      change_theme
+    choose)
+      choose_theme
       ;;
     current)
       case "${2:-}" in

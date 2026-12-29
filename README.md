@@ -49,7 +49,7 @@ Optional:
 1. Install, as above, and make sure `~/.local/bin` is on your `PATH`.
 2. `theme verify` checks that the theme library and `yq` are in place, and
    shows the current theme once one is applied.
-3. `theme change` opens a picker with a live color preview. `theme list` then
+3. `theme choose` opens a picker with a live color preview. `theme list` then
    `theme apply <theme-id>` does the same without one. The apply writes each
    supported app's config and reloads the apps that can reload in place.
 4. Optional: `theme sync init` creates a secret GitHub Gist through `gh`, so
@@ -67,7 +67,7 @@ Running `theme` with no arguments prints the full help.
 theme list                    # List available themes
 theme list --status rejected  # List rejected themes, with the reason for each
 theme list --status all       # List both
-theme change                  # Interactive picker with color preview
+theme choose                  # Interactive picker with color preview
 theme apply <theme-id>        # Apply a specific theme
 theme current                 # Show current theme and stats
 theme current show --json     # Print its id, name and Neovim colorscheme as JSON
@@ -102,7 +102,7 @@ theme unreject                # Restore a rejected theme (interactive picker)
 theme unreject <theme-id>     # Restore one by its id, with no picker
 ```
 
-`change`, and `info` and `unreject` without a theme, open a picker. Without a
+`choose`, and `info` and `unreject` without a theme, open a picker. Without a
 terminal on stdin, or with `--no-input` anywhere on the line, they exit 2 and
 name the command that takes the theme as an argument instead.
 

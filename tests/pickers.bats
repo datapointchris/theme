@@ -21,7 +21,7 @@ setup() {
 
 @test "a picker verb without a terminal exits 2 instead of waiting" {
   local verb
-  for verb in change info unreject; do
+  for verb in choose info unreject; do
     run "$THEME_ROOT/bin/theme" "$verb" </dev/null
     [[ "$status" -eq 2 ]] || fail "theme $verb exited $status, expected 2"
   done
