@@ -1368,6 +1368,7 @@ verify_system() {
     echo "  Themes directory: $count themes available"
   else
     echo "  ERROR: Themes directory not found: $THEMES_DIR"
+    echo "    Restore it from the checkout: git -C \"$THEME_APP_DIR\" restore themes"
     errors=$((errors + 1))
   fi
 
@@ -1376,6 +1377,7 @@ verify_system() {
     echo "  yq: installed"
   else
     echo "  ERROR: yq not installed"
+    echo "    Install it with your package manager, for example: brew install yq"
     errors=$((errors + 1))
   fi
 
