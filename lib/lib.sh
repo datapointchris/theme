@@ -825,9 +825,8 @@ apply_bat() {
     return 1
   fi
 
-  # Check if bat is installed
   if ! command -v bat &>/dev/null; then
-    return 1
+    return "$APP_ABSENT"
   fi
 
   local bat_themes_dir="$USER_CONFIG_HOME/bat/themes"
@@ -861,8 +860,13 @@ apply_delta() {
 
   # bat is a hard dependency, not a nicety: the generated fragment selects the
   # syntax theme by the name bat registers, and delta warns on every single diff
-  # if that cache was never built.
-  if ! command -v delta &>/dev/null || ! command -v bat &>/dev/null; then
+  # if that cache was never built. So delta without bat is a failure with a fix,
+  # where delta alone missing is only an app this machine lacks.
+  if ! command -v delta &>/dev/null; then
+    return "$APP_ABSENT"
+  fi
+  if ! command -v bat &>/dev/null; then
+    apply_warn "delta needs bat for its syntax theme. Install bat, then run: theme apply $theme"
     return 1
   fi
 
