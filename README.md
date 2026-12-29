@@ -50,7 +50,7 @@ Optional:
 2. `theme verify` checks that the theme library and `yq` are in place, and
    shows the current theme once one is applied.
 3. `theme choose` opens a picker with a live color preview. `theme list` then
-   `theme apply <theme-id>` does the same without one. The apply writes each
+   `theme apply <theme>` does the same without one. The apply writes each
    supported app's config and reloads the apps that can reload in place.
 4. Optional: `theme sync init` creates a secret GitHub Gist through `gh`, so
    your ratings and history follow you to other machines.
@@ -68,7 +68,7 @@ theme list                    # List available themes
 theme list --status rejected  # List rejected themes, with the reason for each
 theme list --status all       # List both
 theme choose                  # Interactive picker with color preview
-theme apply <theme-id>        # Apply a specific theme
+theme apply <theme>           # Apply one theme, by its id or its name
 theme current                 # Show current theme and stats
 theme current show --json     # Print its id, name and Neovim colorscheme as JSON
 theme random                  # Apply a random theme, weighted by time since last use
@@ -99,7 +99,7 @@ theme dislike "too dim"       # Mark as disliked
 theme note "good for coding"  # Add a freeform note
 theme reject "hurts my eyes"  # Remove from rotation (hidden from list)
 theme unreject                # Restore a rejected theme (interactive picker)
-theme unreject <theme-id>     # Restore one by its id, with no picker
+theme unreject <theme>        # Restore one by its id, with no picker
 ```
 
 `choose`, and `info` and `unreject` without a theme, open a picker. Without a

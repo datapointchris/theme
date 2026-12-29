@@ -85,6 +85,8 @@ Commands
   browsers             Show browser theme status and setup
   update               Update theme to latest release
 
+  <theme> is an id (rose-pine) or a display name ("Rose Pine").
+
 Subcommands
 -----------
   background           Manage backgrounds (run for usage)
@@ -653,7 +655,7 @@ show_list() {
   if [[ "$status" == "rejected" ]]; then
     echo "Restore with: theme unreject"
   else
-    echo "Apply with: theme apply <name>"
+    echo "Apply with: theme apply <theme>"
   fi
 
   # On stderr, so a narrowed read is visible to a person and absent from a
@@ -764,7 +766,7 @@ show_browsers() {
     echo "Apply to browsers with: theme apply $current_theme"
     echo "(Browser restart required for changes to take effect)"
   else
-    echo "No theme currently applied. Run: theme apply <theme-name>"
+    echo "No theme currently applied. Run: theme apply <theme>"
   fi
 }
 
@@ -844,7 +846,7 @@ mark_liked() {
 
   if [[ -z "$theme" ]]; then
     echo "Error: No theme currently applied" >&2
-    echo "Apply one first: theme apply <theme-id>, or theme random" >&2
+    echo "Apply one first: theme apply <theme>, or theme random" >&2
     exit 1
   fi
 
@@ -866,7 +868,7 @@ mark_disliked() {
 
   if [[ -z "$theme" ]]; then
     echo "Error: No theme currently applied" >&2
-    echo "Apply one first: theme apply <theme-id>, or theme random" >&2
+    echo "Apply one first: theme apply <theme>, or theme random" >&2
     exit 1
   fi
 
@@ -888,7 +890,7 @@ add_note() {
 
   if [[ -z "$theme" ]]; then
     echo "Error: No theme currently applied" >&2
-    echo "Apply one first: theme apply <theme-id>, or theme random" >&2
+    echo "Apply one first: theme apply <theme>, or theme random" >&2
     exit 1
   fi
 
@@ -914,7 +916,7 @@ mark_rejected() {
 
   if [[ -z "$theme" ]]; then
     echo "Error: No theme currently applied" >&2
-    echo "Apply one first: theme apply <theme-id>, or theme random" >&2
+    echo "Apply one first: theme apply <theme>, or theme random" >&2
     exit 1
   fi
 
@@ -1288,7 +1290,7 @@ show_info() {
 
     if ! command -v fzf &>/dev/null; then
       echo "Error: fzf not found. Install it with your package manager, for example: brew install fzf" >&2
-      echo "Or provide a theme name: theme info <theme-name>" >&2
+      echo "Or name one: theme info <theme>" >&2
       exit 1
     fi
 
@@ -1736,7 +1738,7 @@ main() {
           if [[ -z "$current_bg" ]]; then
             echo "No background tracked yet."
             echo ""
-            echo "Apply a theme to set background: theme apply <name>"
+            echo "Apply a theme to set background: theme apply <theme>"
           else
             echo ""
             echo "Current Background"

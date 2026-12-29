@@ -2514,7 +2514,7 @@ apply_theme() {
   if [[ -z "$theme_input" ]]; then
     {
       echo "Error: Theme name required"
-      echo "Usage: theme apply <theme-name>"
+      echo "Usage: theme apply <theme>"
       echo ""
       echo "Available themes ($(count_themes)):"
       list_themes
@@ -2538,7 +2538,7 @@ apply_theme() {
       echo "Available themes:"
       list_themes_with_status
       echo ""
-      echo "Apply one by its id: theme apply <theme-id>"
+      echo "Apply one by its id: theme apply <theme>"
     } >&2
     exit 1
   fi
@@ -2620,7 +2620,7 @@ apply_random() {
 
   if [[ -z "$random_theme" ]]; then
     echo "Error: Could not select a theme" >&2
-    echo "Apply one directly: theme apply <theme-id>, with ids from theme list" >&2
+    echo "Apply one directly: theme apply <theme>, with ids from theme list" >&2
     exit 1
   fi
 
