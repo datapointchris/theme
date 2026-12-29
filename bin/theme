@@ -415,18 +415,18 @@ Commands
 
 How it decides
 --------------
-  The theme changes at $(_schedule_turn_times), local time.
-  Each change lands at the first check within $THEME_SCHEDULE_WINDOW_MINUTES minutes of its turn that
-  finds you at the machine. A turn you are away for is skipped, so changes missed
-  overnight never all land on your return. One you applied by hand holds for
-  $THEME_SCHEDULE_HOLD_HOURS hours. The timer checks every $THEME_SCHEDULE_CHECK_MINUTES minutes.
+  The theme changes at $(_schedule_turn_times), local time. \
+Each change lands at the first check within $THEME_SCHEDULE_WINDOW_MINUTES minutes of its turn that \
+finds you at the machine. A turn you are away for is skipped, so changes missed \
+overnight never all land on your return. One you applied by hand holds for \
+$THEME_SCHEDULE_HOLD_HOURS hours. The timer checks every $THEME_SCHEDULE_CHECK_MINUTES minutes.
 
-  theme rank counts each theme's scheduled turns: kept until the next scheduled
-  change, or switched away from by hand.
+  theme rank counts each theme's scheduled turns: kept until the next scheduled \
+change, or switched away from by hand.
 
-  Away on macOS means no input for $idle_minutes minutes. On Linux it means logind's
-  IdleHint or LockedHint is set for your display session. hypridle does not set
-  IdleHint by itself; this listener in hypridle.conf does:
+  Away on macOS means no input for $idle_minutes minutes. On Linux it means logind's \
+IdleHint or LockedHint is set for your display session. hypridle does not set \
+IdleHint by itself; this listener in hypridle.conf does:
 
     listener {
         timeout = $THEME_SCHEDULE_IDLE_SECONDS
@@ -434,20 +434,20 @@ How it decides
         on-resume = $login1 b false
     }
 
-  On Linux the timer runs in the systemd user manager. It needs the desktop's
-  WAYLAND_DISPLAY or DISPLAY, and under Hyprland its HYPRLAND_INSTANCE_SIGNATURE.
-  systemctl --user show-environment lists what the manager has. If your session
-  does not export them to it, run this at login:
+  On Linux the timer runs in the systemd user manager. It needs the desktop's \
+WAYLAND_DISPLAY or DISPLAY, and under Hyprland its HYPRLAND_INSTANCE_SIGNATURE. \
+systemctl --user show-environment lists what the manager has. If your session \
+does not export them to it, run this at login:
 
     systemctl --user import-environment WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE
 
   theme schedule status reports a check blocked without them.
 
-  On WSL the timer needs systemd=true under [boot] in /etc/wsl.conf. Away means
-  no keystroke in any of your WSL terminals for $idle_minutes minutes, or none open.
-  A systemd unit there cannot start Windows programs, so a scheduled change
-  leaves the Windows wallpaper as it is. WSL stops an idle distro, and the timer
-  with it, once its last terminal closes.
+  On WSL the timer needs systemd=true under [boot] in /etc/wsl.conf. Away means \
+no keystroke in any of your WSL terminals for $idle_minutes minutes, or none open. \
+A systemd unit there cannot start Windows programs, so a scheduled change \
+leaves the Windows wallpaper as it is. WSL stops an idle distro, and the timer \
+with it, once its last terminal closes.
 
 Examples
 --------
