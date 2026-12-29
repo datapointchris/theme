@@ -2919,9 +2919,13 @@ _render_theme_details() {
   display_info=$(get_theme_display_info "$theme")
 
   if [[ "$format" == "full" ]]; then
+    # `theme info` renders any theme here, so only the applied one is marked.
+    if [[ "$theme" == "$(get_current_theme 2>/dev/null || true)" ]]; then
+      display_info+=" (current)"
+    fi
     echo ""
-    echo "Current Theme: $display_info"
-    echo "           ID: $theme"
+    echo "Theme: $display_info"
+    echo "   ID: $theme"
     echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     echo ""
     _render_theme_about "$theme"
