@@ -31,12 +31,12 @@ Core:
 
 - `jq` — JSON processing
 - `yq` — YAML processing ([mikefarah/yq](https://github.com/mikefarah/yq), the Go implementation)
-- `fzf` — interactive theme picker
-- `gh` — GitHub CLI (for the sync feature)
 
 Optional:
 
-- `bat` — syntax-highlighted output in `theme log`
+- `fzf` — `theme choose`, and the pickers `theme info` and `theme unreject` open without a theme
+- `gh` — GitHub CLI, for `theme sync`
+- `bat` — syntax-highlighted output in `theme log`, and the syntax theme delta uses
 - `imagemagick` — the `plasma` and `lowpoly` backgrounds, through `convert`. The
   `recolor` and `lowpoly` backgrounds are also darkened with `magick`, and stay
   brighter without it
@@ -47,10 +47,11 @@ Optional:
 ## First run
 
 1. Install, as above, and make sure `~/.local/bin` is on your `PATH`.
-2. `theme verify` checks that the theme library and `yq` are in place, and
+2. `theme verify` checks that the theme library, `yq` and `jq` are in place.
+   It names each missing optional tool beside the commands it serves, and
    shows the current theme once one is applied.
 3. `theme choose` opens a picker with a live color preview. `theme list` then
-   `theme apply <theme-id>` does the same without one. The apply writes each
+   `theme apply <theme>` does the same without one. The apply writes each
    supported app's config and reloads the apps that can reload in place.
 4. Optional: `theme sync init` creates a secret GitHub Gist through `gh`, so
    your ratings and history follow you to other machines.
@@ -68,7 +69,7 @@ theme list                    # List available themes
 theme list --status rejected  # List rejected themes, with the reason for each
 theme list --status all       # List both
 theme choose                  # Interactive picker with color preview
-theme apply <theme-id>        # Apply a specific theme
+theme apply <theme>           # Apply one theme, by its id or its name
 theme current                 # Show current theme and stats
 theme current show --json     # Print its id, name and Neovim colorscheme as JSON
 theme random                  # Apply a random theme, weighted by time since last use
@@ -86,7 +87,7 @@ With no theme applied, every field but `schema_version` is `null`, and it exits 
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Success. For `verify` and `schedule status`, nothing needs attention |
+| 0 | Success. For `verify`, every required tool is in place. For `schedule status`, nothing needs attention |
 | 1 | The command ran and failed |
 | 2 | Usage error: an unknown command, a bad option, or a missing argument |
 | 3 | `verify` found an error, or `schedule status` found a timer that is on but records no check |
@@ -99,7 +100,7 @@ theme dislike "too dim"       # Mark as disliked
 theme note "good for coding"  # Add a freeform note
 theme reject "hurts my eyes"  # Remove from rotation (hidden from list)
 theme unreject                # Restore a rejected theme (interactive picker)
-theme unreject <theme-id>     # Restore one by its id, with no picker
+theme unreject <theme>        # Restore one by its id, with no picker
 ```
 
 `choose`, and `info` and `unreject` without a theme, open a picker. Without a

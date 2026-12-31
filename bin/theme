@@ -85,6 +85,8 @@ Commands
   browsers             Show browser theme status and setup
   update               Update theme to latest release
 
+  <theme> is an id (rose-pine) or a display name ("Rose Pine").
+
 Subcommands
 -----------
   background           Manage backgrounds (run for usage)
@@ -631,7 +633,8 @@ show_list() {
   local current
   current=$(get_current_theme 2>/dev/null || echo "")
 
-  local id display marker
+  local id display marker width
+  width=$(theme_id_width "${ids[@]}")
   while IFS=$'\x1f' read -r id display; do
     if [[ "$id" == "$current" ]]; then
       marker="●"
@@ -639,7 +642,7 @@ show_list() {
     else
       marker=" "
     fi
-    echo "$marker $display"
+    theme_listing_row "$marker" "$id" "$display" "$width"
 
     # The same slice _render_theme_history takes in jq, so one record reads the
     # same date here as under `theme info`. The first ten characters of an ISO
@@ -653,7 +656,7 @@ show_list() {
   if [[ "$status" == "rejected" ]]; then
     echo "Restore with: theme unreject"
   else
-    echo "Apply with: theme apply <name>"
+    echo "Apply one by its id: theme apply <theme>"
   fi
 
   # On stderr, so a narrowed read is visible to a person and absent from a
@@ -764,7 +767,7 @@ show_browsers() {
     echo "Apply to browsers with: theme apply $current_theme"
     echo "(Browser restart required for changes to take effect)"
   else
-    echo "No theme currently applied. Run: theme apply <theme-name>"
+    echo "No theme currently applied. Run: theme apply <theme>"
   fi
 }
 
@@ -858,7 +861,7 @@ mark_liked() {
 
   if [[ -z "$theme" ]]; then
     echo "Error: No theme currently applied" >&2
-    echo "Apply one first: theme apply <theme-id>, or theme random" >&2
+    echo "Apply one first: theme apply <theme>, or theme random" >&2
     exit 1
   fi
 
@@ -880,7 +883,7 @@ mark_disliked() {
 
   if [[ -z "$theme" ]]; then
     echo "Error: No theme currently applied" >&2
-    echo "Apply one first: theme apply <theme-id>, or theme random" >&2
+    echo "Apply one first: theme apply <theme>, or theme random" >&2
     exit 1
   fi
 
@@ -902,7 +905,7 @@ add_note() {
 
   if [[ -z "$theme" ]]; then
     echo "Error: No theme currently applied" >&2
-    echo "Apply one first: theme apply <theme-id>, or theme random" >&2
+    echo "Apply one first: theme apply <theme>, or theme random" >&2
     exit 1
   fi
 
@@ -928,7 +931,7 @@ mark_rejected() {
 
   if [[ -z "$theme" ]]; then
     echo "Error: No theme currently applied" >&2
-    echo "Apply one first: theme apply <theme-id>, or theme random" >&2
+    echo "Apply one first: theme apply <theme>, or theme random" >&2
     exit 1
   fi
 
@@ -1303,7 +1306,7 @@ show_info() {
 
     if ! command -v fzf &>/dev/null; then
       echo "Error: fzf not found. Install it with your package manager, for example: brew install fzf" >&2
-      echo "Or provide a theme name: theme info <theme-name>" >&2
+      echo "Or name one: theme info <theme>" >&2
       exit 1
     fi
 
@@ -1388,14 +1391,32 @@ verify_system() {
     errors=$((errors + 1))
   fi
 
-  # Check yq
-  if command -v yq &>/dev/null; then
-    echo "  yq: installed"
-  else
-    echo "  ERROR: yq not installed"
-    echo "    Install it with your package manager, for example: brew install yq"
-    errors=$((errors + 1))
-  fi
+  # Every command reads theme.yml through yq and the history through jq.
+  local tool
+  for tool in yq jq; do
+    if command -v "$tool" &>/dev/null; then
+      echo "  $tool: installed"
+    else
+      echo "  ERROR: $tool not installed"
+      echo "    Install it with your package manager, for example: brew install $tool"
+      errors=$((errors + 1))
+    fi
+  done
+
+  # Each of these stops only the commands named beside it.
+  local optional_missing=0 row
+  for row in \
+    "fzf|theme choose, and the theme info and theme unreject pickers" \
+    "gh|theme sync" \
+    "bat|colored theme log, and the delta theme"; do
+    tool="${row%%|*}"
+    if command -v "$tool" &>/dev/null; then
+      echo "  $tool: installed"
+    else
+      echo "  $tool: missing (${row#*|})"
+      optional_missing=$((optional_missing + 1))
+    fi
+  done
 
   # Check current theme
   local current
@@ -1424,12 +1445,14 @@ verify_system() {
   echo "  Platform: $platform"
 
   echo ""
-  if [[ $errors -eq 0 ]]; then
-    echo "System ready!"
-  else
+  if [[ $errors -gt 0 ]]; then
     echo "Found $errors error(s) above."
     # 3 is the check verbs' code for a problem only a person can fix.
     exit 3
+  elif [[ $optional_missing -gt 0 ]]; then
+    echo "Ready, except the commands named beside each missing tool."
+  else
+    echo "System ready!"
   fi
 }
 
@@ -1710,7 +1733,7 @@ main() {
           show_help opacity
           ;;
         current)
-          echo "Background opacity: $(get_current_opacity)"
+          echo "Opacity: $(format_opacity_percent "$(get_current_opacity)")"
           ;;
         up)
           if result=$(change_opacity 0.05); then
@@ -1752,7 +1775,7 @@ main() {
           if [[ -z "$current_bg" ]]; then
             echo "No background tracked yet."
             echo ""
-            echo "Apply a theme to set background: theme apply <name>"
+            echo "Apply a theme to set background: theme apply <theme>"
           else
             echo ""
             echo "Current Background"

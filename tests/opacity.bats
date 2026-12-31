@@ -77,7 +77,7 @@ setup() {
 @test "set_opacity converts a percentage and writes every app" {
   run set_opacity 85
   assert_success
-  assert_output --partial "0.85"
+  assert_output --partial "85%"
 
   assert_equal "$(get_ghostty_opacity)" "0.85"
   assert_equal "$(get_kitty_opacity)" "0.85"
@@ -119,7 +119,7 @@ setup() {
   set_opacity 90
   run change_opacity -0.05
   assert_success
-  assert_output --partial "0.85"
+  assert_output --partial "85%"
   assert_equal "$(get_ghostty_opacity)" "0.85"
 }
 

@@ -283,18 +283,39 @@ get_theme_display_info() {
   echo "${row#*$'\x1f'}"
 }
 
+# Prints one row of a theme listing: the marker, the id padded to width, then
+# the label. The id leads because it is what `theme apply` takes, and the label
+# carries a kind suffix that no lookup accepts.
+# Usage: theme_listing_row <marker> <id> <label> <width>
+theme_listing_row() {
+  printf '%s %-*s  %s\n' "$1" "$4" "$2" "$3"
+}
+
+# Prints the length of the longest id among the arguments.
+theme_id_width() {
+  local id width=0
+  for id in "$@"; do
+    ((${#id} > width)) && width=${#id}
+  done
+  echo "$width"
+}
+
 list_themes_with_status() {
   local current
   current=$(get_current_theme 2>/dev/null || echo "")
 
+  local ids=() width
+  mapfile -t ids < <(list_themes)
+  width=$(theme_id_width "${ids[@]}")
+
   local theme display_info
   while IFS=$'\x1f' read -r theme display_info; do
     if [[ "$theme" == "$current" ]]; then
-      echo "● $display_info (current)"
+      theme_listing_row "●" "$theme" "$display_info (current)" "$width"
     else
-      echo "  $display_info"
+      theme_listing_row " " "$theme" "$display_info" "$width"
     fi
-  done < <(list_themes | theme_display_rows)
+  done < <(printf '%s\n' "${ids[@]}" | theme_display_rows)
 }
 
 count_themes() {
@@ -804,9 +825,8 @@ apply_bat() {
     return 1
   fi
 
-  # Check if bat is installed
   if ! command -v bat &>/dev/null; then
-    return 1
+    return "$APP_ABSENT"
   fi
 
   local bat_themes_dir="$USER_CONFIG_HOME/bat/themes"
@@ -840,8 +860,13 @@ apply_delta() {
 
   # bat is a hard dependency, not a nicety: the generated fragment selects the
   # syntax theme by the name bat registers, and delta warns on every single diff
-  # if that cache was never built.
-  if ! command -v delta &>/dev/null || ! command -v bat &>/dev/null; then
+  # if that cache was never built. So delta without bat is a failure with a fix,
+  # where delta alone missing is only an app this machine lacks.
+  if ! command -v delta &>/dev/null; then
+    return "$APP_ABSENT"
+  fi
+  if ! command -v bat &>/dev/null; then
+    apply_warn "delta needs bat for its syntax theme. Install bat, then run: theme apply $theme"
     return 1
   fi
 
@@ -1028,6 +1053,12 @@ get_current_opacity() {
   echo "$opacity"
 }
 
+# Prints a stored opacity fraction (0.85) on the 0-100 scale `opacity set`
+# takes (85%), so every opacity command prints the value one way.
+format_opacity_percent() {
+  awk -v fraction="$1" 'BEGIN { printf "%d%%", int(fraction * 100 + 0.5) }'
+}
+
 # Change opacity by delta (e.g., 0.05 or -0.05)
 change_opacity() {
   local delta="$1"
@@ -1053,7 +1084,7 @@ change_opacity() {
   set_tmux_opacity "$new_opacity" && applied+=("tmux")
   set_waybar_opacity "$new_opacity" && applied+=("waybar")
 
-  echo "$current → $new_opacity (${applied[*]})"
+  echo "$(format_opacity_percent "$current") → $(format_opacity_percent "$new_opacity") (${applied[*]})"
 }
 
 # Set opacity to an absolute value (0-100). Returns 2, a usage error, for any
@@ -1083,7 +1114,7 @@ set_opacity() {
   set_tmux_opacity "$new_opacity" && applied+=("tmux")
   set_waybar_opacity "$new_opacity" && applied+=("waybar")
 
-  echo "$current → $new_opacity (${applied[*]})"
+  echo "$(format_opacity_percent "$current") → $(format_opacity_percent "$new_opacity") (${applied[*]})"
 }
 
 # Background cache directory
@@ -2508,7 +2539,7 @@ apply_theme() {
   if [[ -z "$theme_input" ]]; then
     {
       echo "Error: Theme name required"
-      echo "Usage: theme apply <theme-name>"
+      echo "Usage: theme apply <theme>"
       echo ""
       echo "Available themes ($(count_themes)):"
       list_themes
@@ -2532,7 +2563,7 @@ apply_theme() {
       echo "Available themes:"
       list_themes_with_status
       echo ""
-      echo "Apply one by its id: theme apply <theme-id>"
+      echo "Apply one by its id: theme apply <theme>"
     } >&2
     exit 1
   fi
@@ -2614,7 +2645,7 @@ apply_random() {
 
   if [[ -z "$random_theme" ]]; then
     echo "Error: Could not select a theme" >&2
-    echo "Apply one directly: theme apply <theme-id>, with ids from theme list" >&2
+    echo "Apply one directly: theme apply <theme>, with ids from theme list" >&2
     exit 1
   fi
 
@@ -2888,9 +2919,13 @@ _render_theme_details() {
   display_info=$(get_theme_display_info "$theme")
 
   if [[ "$format" == "full" ]]; then
+    # `theme info` renders any theme here, so only the applied one is marked.
+    if [[ "$theme" == "$(get_current_theme 2>/dev/null || true)" ]]; then
+      display_info+=" (current)"
+    fi
     echo ""
-    echo "Current Theme: $display_info"
-    echo "           ID: $theme"
+    echo "Theme: $display_info"
+    echo "   ID: $theme"
     echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     echo ""
     _render_theme_about "$theme"
