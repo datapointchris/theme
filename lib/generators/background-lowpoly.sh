@@ -40,15 +40,21 @@ fi
 # Load theme colors
 eval "$(load_colors "$theme_file")"
 
+# The intermediate images go in a directory only this process can write, so no
+# file another local user planted in the shared temporary directory is written
+# through or read back.
+work_dir=$(mktemp -d)
+trap 'rm -rf "$work_dir"' EXIT
+
 # Scale up source image to 4K for better quality
-scaled_image="/tmp/lowpoly_scaled_$$.png"
+scaled_image="$work_dir/scaled.png"
 convert "$source_image" -resize 3840x2160^ -gravity center -extent 3840x2160 "$scaled_image"
 
 # -pts: number of points (more = more detail)
 # -bg: background color, which only shows through transparent areas
 # -st: stroke width
 # -wf: wireframe mode (0=filled, 1=with stroke, 2=stroke only)
-triangulated="/tmp/lowpoly_raw_$$.png"
+triangulated="$work_dir/triangulated.png"
 triangle \
   -in "$scaled_image" \
   -out "$triangulated" \

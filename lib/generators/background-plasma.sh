@@ -25,12 +25,20 @@ require_imagemagick_convert || exit 1
 
 eval "$(load_colors "$input_file")"
 
+# The intermediate layers go in a directory only this process can write, so no
+# file another local user planted in the shared temporary directory is written
+# through or read back.
+work_dir=$(mktemp -d)
+trap 'rm -rf "$work_dir"' EXIT
+
 generate_plasma() {
   # Multi-colored nebula clouds using accent palette. Rendered at full target
   # resolution — this is slow at 4K (five plasma:fractal + blur passes), so
   # `theme background pre-generate` fills a cache that apply copies from. Apply
   # renders one itself only when the cache lacks it.
   local colors=("$BASE0D" "$BASE0E" "$BASE0C" "$BASE09" "$BASE0B")
+  local base="$work_dir/base.png"
+  local layer="$work_dir/layer.png"
 
   # Generate base with first plasma
   convert -size "${width}x${height}" -seed $RANDOM plasma:fractal \
@@ -39,7 +47,7 @@ generate_plasma() {
     -solarize 50% \
     -blur 0x2 \
     +level-colors "${BASE00},${colors[0]}" \
-    /tmp/plasma_base_$$.png
+    "$base"
 
   # Layer additional plasma clouds with different seeds and colors
   for i in {1..4}; do
@@ -53,14 +61,12 @@ generate_plasma() {
       -solarize "${solarize}%" \
       -blur 0x2 \
       +level-colors "${BASE00},${color}" \
-      /tmp/plasma_layer_$$.png
+      "$layer"
 
-    convert /tmp/plasma_base_$$.png /tmp/plasma_layer_$$.png \
-      -compose lighten -composite /tmp/plasma_base_$$.png
+    convert "$base" "$layer" -compose lighten -composite "$base"
   done
 
-  mv /tmp/plasma_base_$$.png "$output_file"
-  rm -f /tmp/plasma_layer_$$.png
+  mv "$base" "$output_file"
 }
 
 generate_plasma

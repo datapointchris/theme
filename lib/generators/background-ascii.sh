@@ -52,8 +52,10 @@ bg_rgb=$(hex_to_rgb "$BASE00")
 # per-glyph colour, since recoloring below maps it into the palette and a single
 # flat font colour would throw the image away entirely.
 # -s takes a directory; the filename is auto-generated as <basename>-ascii-art.png
-temp_dir="/tmp/ascii_$$"
-mkdir -p "$temp_dir"
+# That directory is one only this process can write, so no file another local
+# user planted in the shared temporary directory is read back as the output.
+temp_dir=$(mktemp -d)
+trap 'rm -rf "$temp_dir"' EXIT
 
 # -C reads color support from the terminal's environment even when only saving, so a run
 # with no terminal, such as a timer's, fails unless told. It exits 0 when it does.
@@ -69,7 +71,6 @@ source_basename=$(basename "$source_image" | sed 's/\.[^.]*$//')
 generated_file="$temp_dir/${source_basename}-ascii-art.png"
 
 if [[ ! -f "$generated_file" ]]; then
-  rm -rf "$temp_dir"
   echo "Error: ascii-image-converter failed to create output${converter_error:+: $converter_error}" >&2
   exit 1
 fi
@@ -81,7 +82,6 @@ fi
 # near-black. The trimmed palette lowers the glyphs instead.
 bash "$SCRIPT_DIR/background-recolor.sh" "$theme_file" "$generated_file" "$output_file" \
   --palette dark --no-darken
-rm -rf "$temp_dir"
 
 if [[ ! -f "$output_file" ]]; then
   echo "Error: recolor failed to create output file" >&2
